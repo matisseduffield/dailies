@@ -58,7 +58,6 @@ export const KEEP = [
   'next.js',
   'fonts/OFL.txt',
   'fonts/hanken-grotesk-latin.woff2',
-  'icons/icon-192.png',             // the picture on the About page
   ...Object.keys(GAMES).flatMap(game => [`${game}/index.html`, `${game}/lib.js`]),
   ...DATA,
 ];
@@ -67,6 +66,7 @@ export const LEAVE = [
   'pwa.js',                         // registers the service worker, shows the install hint
   'sw.js',                          // the website's service worker
   'icons/apple-touch-icon.png',     // home-screen icons for the website
+  'icons/icon-192.png',             // (About draws the icon in the page, from scripts/build-icon.py)
   'icons/icon-512.png',
   'icons/maskable-192.png',
   'icons/maskable-512.png',

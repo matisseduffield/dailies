@@ -277,8 +277,10 @@ Call `showNext()` from its result for the link to the next game.
 ## On an iPhone
 
 The website installs from Safari with Share, then Add to Home Screen: `web/manifest.json`
-(`.json` because the Worker's file list has no `.webmanifest`), `web/icons/` (rendered from the
-launcher icon), the Apple tags, and `web/pwa.js`, which registers `web/sw.js` and shows a one-time
+(`.json` because the Worker's file list has no `.webmanifest`), `web/icons/` (drawn by
+`python scripts/build-icon.py`, which also writes the Android and iPhone icons, the tab icon,
+the mark beside the name on the home page and the picture on About), the Apple tags, and
+`web/pwa.js`, which registers `web/sw.js` and shows a one-time
 hint in Safari on an iPhone. `pwa.js` does nothing on `appassets.androidplatform.net`, so neither
 runs in the Android app. `sw.js` is network-first with a cached copy for offline opening, and only
 touches the files it names. A file that hasn't come in 3 seconds, or comes back as an error, is answered from its copy (the

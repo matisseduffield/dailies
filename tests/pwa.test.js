@@ -75,6 +75,51 @@ test('the iPhone icon is 180px with no transparency', () => {
   assert.deepEqual(pngInfo('icons/apple-touch-icon.png'), { width: 180, height: 180, colorType: 2 });
 });
 
+// The icon is drawn once, by scripts/build-icon.py: the sun behind a row of tiles, on navy.
+test('every copy of the icon is the one drawing: tab icon, the mark on home, Android, iPhone', () => {
+  const ROOT = path.join(WEB, '..');
+  const pages = fs.readdirSync(WEB, { recursive: true }).filter(f => /(^|[\\/])index\.html$/.test(String(f)));
+  assert.ok(pages.length >= 11);
+  const tab = read('index.html').toString().match(/<link rel="icon" href="[^"]*">/)[0];
+  assert.match(tab, /%2318296A/);
+  assert.match(tab, /%23FFD034/);
+  for (const page of pages) assert.ok(read(page).toString().includes(tab), page);
+  // The mark on home and the picture on About: the same drawing at two sizes, each with its own clip ids.
+  const home = read('index.html').toString();
+  const brand = home.match(/<div class="brand">\s*(<svg width="26" height="26" aria-hidden="true" viewBox="0 0 1024 1024">[^\n]*?<\/svg>)/)[1];
+  const about = home.match(/<div class="about-id">\s*(<svg width="84" height="84" aria-hidden="true" viewBox="0 0 1024 1024">[^\n]*?<\/svg>)/)[1];
+  for (const mark of [brand, about]) { assert.match(mark, /fill="#18296A"/); assert.match(mark, /fill="#FFD034"/); }
+  assert.equal(brand.replace(/brand-/g, '').replace(/width="26" height="26"/, ''), about.replace(/about-/g, '').replace(/width="84" height="84"/, ''));
+  const ids = [...home.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'an id used twice on the home page');
+  assert.doesNotMatch(home, /icons\/icon-192\.png/);
+  const res = f => fs.readFileSync(path.join(ROOT, 'app/src/main/res', f), 'utf8');
+  assert.match(res('values/colors.xml'), /<color name="icon_bg">#18296A<\/color>/);
+  assert.match(res('drawable/ic_launcher_foreground.xml'), /#FFD034/);
+  assert.match(res('drawable/ic_launcher_mono.xml'), /android:fillColor="#FFFFFF"/);
+  const svg = fs.readFileSync(path.join(ROOT, 'scripts/icon.svg'), 'utf8');
+  assert.match(svg, /fill="#18296A"/);
+  assert.deepEqual(pngInfo('../ios/App/Assets.xcassets/AppIcon.appiconset/icon.png'), { width: 1024, height: 1024, colorType: 2 });
+});
+
+// Each game's picture is drawn twice: on the home page (its constant in GAMES) and in the
+// game's own header. The two must be the same drawing, on a 64 square with its tile.
+test('each game\'s icon on the home page and in its header is the same drawing', () => {
+  const home = read('index.html').toString();
+  const games = [...home.matchAll(/\{ id: '(\w+)', name: '[^']+', line: '[^']+', icon: (\w+)/g)];
+  assert.equal(games.length, 10);
+  for (const [, id, name] of games) {
+    const drawing = home.match(new RegExp(`const ${name} = '([^']*)';`))[1];
+    assert.match(drawing, /^<rect width="64" height="64" rx="14" fill="#[0-9A-F]{6}"\/>/, id);
+    assert.doesNotMatch(drawing, /<text|id="|url\(#/, id);
+    const page = read(`${id}/index.html`).toString();
+    const heads = [...page.matchAll(/<svg width="(\d+)" height="\1" viewBox="0 0 64 64"[^>]*aria-hidden="true">([\s\S]*?)<\/svg>/g)];
+    assert.equal(heads.length, 1, id);
+    assert.equal(heads[0][1], id === 'slugle' ? '34' : '30', id);
+    assert.equal(heads[0][2], drawing, id);
+  }
+});
+
 test('only Safari on an iPhone counts as Safari on an iPhone', () => {
   const { iphoneSafari } = require('../web/pwa.js');
   assert.equal(iphoneSafari(SAFARI), true);

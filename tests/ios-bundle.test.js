@@ -124,6 +124,29 @@ test('the pages and the app say the same things to each other', () => {
   }
 });
 
+// About is laid out as Muster's: the icon, name, line and version pill on one card, then
+// one card of rows, each with a chevron. Check for updates is the last row, and only the
+// website's and the Android app's copy has it.
+test('About has the same card and rows in every edition, and the update row only outside the iPhone app', () => {
+  const rows = html => {
+    const nav = html.match(/<nav class="about-links"[^>]*>([\s\S]*?)<\/nav>/)[1];
+    return [...nav.matchAll(/<(a|button) class="about-row"[^>]*>(?:<span>)([^<]+)/g)].map(m => m[2]);
+  };
+  const web = read(WEB, 'index.html'), ios = read(made(), 'index.html');
+  assert.deepEqual(rows(web), ['Contact support', 'Privacy policy', 'Terms of use', 'Check for updates']);
+  assert.deepEqual(rows(ios), ['Contact support', 'Privacy policy', 'Terms of use']);
+  for (const page of [web, ios]) {
+    const card = page.match(/<div class="about-id">([\s\S]*?)<\/div>/)[1];
+    assert.match(card, /<svg width="84" height="84" aria-hidden="true" viewBox="0 0 1024 1024">[^\n]*<\/svg>\s*<p class="about-name">Dailies<\/p>\s*<p class="about-tag">[^<]+<\/p>\s*<p class="about-ver" id="aboutVer" hidden><\/p>/);
+    assert.match(page, /\$\('aboutVer'\)\.textContent = `Version \$\{v\}`;/);
+    // Every row has the chevron; none has a value at its far end.
+    assert.equal((page.match(/class="about-row"[^\n]*<path d="M9 5l7 7-7 7"\/><\/svg><\/(a|button)>/g) || []).length, rows(page).length);
+    // Back leaves it, in the apps as in the browser.
+    assert.match(page, /window\.ladderBack = \(\) => \{ if \(!about\.open\) return false; about\.close\(\); return true; \};/);
+  }
+  assert.match(web, /<small id="aboutNote" aria-live="polite"><\/small>/);
+});
+
 test('the iPhone build takes the copy, and the Android app still takes web/', () => {
   const project = read(ROOT, 'ios/project.yml');
   assert.match(project, /- path: bundle\/web\r?\n\s+type: folder/);
