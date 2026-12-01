@@ -1,0 +1,12 @@
+Dailies has no accounts or sign-in, and nothing is bought in the app. I am its only developer.
+
+1. Open the app. The home screen lists ten games, each with an original puzzle that changes every day. Tap a game to play today's puzzle; the arrow at the top left goes back to all games.
+2. In each game the buttons at the top right are Stats (streak and results) and How to play (the rules). Slugle, Hunch and Shunt have a Hard mode switch inside How to play.
+3. All games except Sorted and Cluey have Today and Practice tabs under the title. Practice gives more puzzles at any time.
+4. When a game ends, its result has a Share button, which opens the share sheet with plain text.
+5. On the home screen, the button with three dots opens a menu: Share today (once a game has been played), Remind me at 6 pm, and About (version, support email, privacy policy and terms of use).
+6. Remind me at 6 pm asks for permission to show notifications. Once allowed, the phone schedules a local notification for 6 pm on each of the next 14 days, leaving out today if a game has already been started or finished. No server is involved. Tap the row again to turn it off.
+
+The only network request is to our own server for the current time, https://dailies.matisseduffield.workers.dev/now, so changing the phone's clock does not bring the next day's puzzles early. Nothing about the player is sent or stored.
+
+This is version 1.0, build 19. Since the build reviewed on 13 November, a tenth game (Shunt) has been added and the screens redesigned. My replies to the questions under guideline 4.3 are on that earlier submission, dated 13 and 19 November.
