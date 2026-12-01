@@ -226,7 +226,12 @@
     return `Overland ${s.won ? guessesText(s.used) : 'didn’t make it'} ${marks.join('')}`;
   }
 
-  const lib = { PRACTICE, rng, dayNumber, weekdayOf, steps, route, onBest, countRoutes, squash, search, game, daily, practice, replay, cleanGuesses, streak, bestStreak, guessesText, scoreText, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is across by a shortest route:
+  // no more guesses than the best, so none went astray.
+  const grade = (won, guesses, best) => (!won ? 0 : guesses <= best ? 2 : 1);
+
+  const lib = { grade, PRACTICE, rng, dayNumber, weekdayOf, steps, route, onBest, countRoutes, squash, search, game, daily, practice, replay, cleanGuesses, streak, bestStreak, guessesText, scoreText, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.OverlandLib = lib;
 })(this);

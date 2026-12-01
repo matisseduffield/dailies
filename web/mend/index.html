@@ -208,7 +208,7 @@
 <!-- Bump ?v= when these change, so browsers never pair this page with an old copy. -->
 <!-- ios:end -->
 <script src="days.js?v=2"></script>
-<script src="lib.js?v=2"></script>
+<script src="lib.js?v=3"></script>
 <script src="../clock.js?v=4"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
@@ -627,7 +627,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.left, L.daily(today, D).shape.spare, rec); } catch {}
-    try { localStorage.setItem('hub.mend', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won })); } catch {}
+    try { localStorage.setItem('hub.mend', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.left, L.daily(today, D).shape.spare) })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.

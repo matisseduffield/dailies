@@ -178,7 +178,12 @@
     return `Dated ${state.placed} of ${state.total} ${state.results.map(r => (r ? '🟩' : '🟥')).join('')}`;
   }
 
-  const lib = { LIVES, PRACTICE, rng, shuffled, dayNumber, weekdayOf, names, clash, unpack, pack, daily, practice, rightSlot, replay, finalLine, cleanMoves, streak, bestStreak, livesText, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is every card placed without
+  // losing a life.
+  const grade = (won, lives) => (!won ? 0 : lives >= LIVES ? 2 : 1);
+
+  const lib = { grade, LIVES, PRACTICE, rng, shuffled, dayNumber, weekdayOf, names, clash, unpack, pack, daily, practice, rightSlot, replay, finalLine, cleanMoves, streak, bestStreak, livesText, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.DatedLib = lib;
 })(this);

@@ -271,7 +271,7 @@
 <!-- ios:end -->
 <script src="map.js?v=1"></script>
 <script src="days.js?v=1"></script>
-<script src="lib.js?v=3"></script>
+<script src="lib.js?v=4"></script>
 <script src="../clock.js?v=4"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
@@ -740,7 +740,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(M, daily, rec.guesses); } catch {}
-    try { localStorage.setItem('hub.overland', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won })); } catch {}
+    try { localStorage.setItem('hub.overland', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.guesses.length, daily.best) })); } catch {}
   }
 
   function share() {

@@ -263,7 +263,7 @@
 <!-- Bump ?v= when these change, so browsers never pair this page with an old copy. -->
 <!-- ios:end -->
 <script src="words.js?v=4"></script>
-<script src="lib.js?v=12"></script>
+<script src="lib.js?v=13"></script>
 <script src="../clock.js?v=4"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
@@ -790,7 +790,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(L.parForDay(today, D.epoch), rec.ladder, rec.hints, rec.hinted || []); } catch {}
-    try { localStorage.setItem('hub.slugle', JSON.stringify({ date: Clock.now().toDateString(), text, card })); } catch {}
+    try { localStorage.setItem('hub.slugle', JSON.stringify({ date: Clock.now().toDateString(), text, card, grade: L.grade(rec.ladder.length - 1, L.parForDay(today, D.epoch), rec.hints) })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.

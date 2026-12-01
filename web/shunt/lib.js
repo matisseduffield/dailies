@@ -366,7 +366,12 @@
     };
   }
 
-  const lib = { SIZE, SPARE, KINDS, SIDES, BANDS, inMode, wasHard, modeFixed, nextBoard, parse, format, cells, reach, goal, solved, slide, boards, around, powers, keyOf, solve, fresh, boardOf, inHand, step, undo, restart, status, clean, band, dayNumber, weekdayOf, daily, streak, bestStreak, describe, movesText, scoreText, shareText, cardText, rng };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is out at or under par, the
+  // share card's green square. Hard mode makes no difference.
+  const grade = (won, moves, par) => (!won ? 0 : moves <= par ? 2 : 1);
+
+  const lib = { grade, SIZE, SPARE, KINDS, SIDES, BANDS, inMode, wasHard, modeFixed, nextBoard, parse, format, cells, reach, goal, solved, slide, boards, around, powers, keyOf, solve, fresh, boardOf, inHand, step, undo, restart, status, clean, band, dayNumber, weekdayOf, daily, streak, bestStreak, describe, movesText, scoreText, shareText, cardText, rng };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.ShuntLib = lib;
 })(this);

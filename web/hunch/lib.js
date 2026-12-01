@@ -108,7 +108,12 @@
     return `Hunch ${won ? guesses.length : 'X'}/${TRIES}${hard ? ' · Hard' : ''} ${guesses.map(g => (g === answer ? '🟩' : '⬜')).join('')}`;
   }
 
-  const lib = { LEN, TRIES, split, dictionary, marks, letters, missedClue, rng, dayNumber, daily, streak, bestStreak, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is the word in three tries or fewer,
+  // half the six allowed. Hard mode makes no difference.
+  const grade = (won, tries) => (!won ? 0 : tries <= 3 ? 2 : 1);
+
+  const lib = { grade, LEN, TRIES, split, dictionary, marks, letters, missedClue, rng, dayNumber, daily, streak, bestStreak, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.HunchLib = lib;
 })(this);

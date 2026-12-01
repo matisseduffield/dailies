@@ -141,7 +141,12 @@
     return `Reach ${steps.length} · par ${par} ${steps.map(s => OP_TILE[sign(s.op)]).join('')}`;
   }
 
-  const lib = { OPS, PAR_BY_WEEKDAY, rng, sign, apply, replay, deal, dayNumber, weekdayOf, parForDay, seedFor, daily, streak, bestStreak, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is the target in par moves, the
+  // fewest there are. Moves taken back don't count against it, as they don't in the result.
+  const grade = (won, moves, par) => (!won ? 0 : moves <= par ? 2 : 1);
+
+  const lib = { grade, OPS, PAR_BY_WEEKDAY, rng, sign, apply, replay, deal, dayNumber, weekdayOf, parForDay, seedFor, daily, streak, bestStreak, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.ReachLib = lib;
 })(this);

@@ -282,7 +282,11 @@
     return `Splice ${won ? `${checks.length} ${checks.length === 1 ? 'check' : 'checks'}` : 'not this time'}${bar ? ` ${bar}` : ''}`;
   }
 
-  const lib = { SHAPES, WEEK, tree, linksOf, rng, shuffled, shapeKeys, alikeBefore, variants, solutions, check, scramble, dayNumber, weekdayOf, shapeForDay, daily, reads, pairOf, groupOf, relocate, swap, streak, bestStreak, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is right at the first check.
+  const grade = (won, checks) => (!won ? 0 : checks <= 1 ? 2 : 1);
+
+  const lib = { grade, SHAPES, WEEK, tree, linksOf, rng, shuffled, shapeKeys, alikeBefore, variants, solutions, check, scramble, dayNumber, weekdayOf, shapeForDay, daily, reads, pairOf, groupOf, relocate, swap, streak, bestStreak, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.SpliceLib = lib;
 })(this);

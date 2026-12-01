@@ -109,7 +109,12 @@
     return `Sorted ${resultText(won, mistakes, solved, puzzle)} ${bar}`;
   }
 
-  const lib = { SIZE, MISTAKES, parse, wordsOf, groupOf, check, tried, progress, rng, shuffled, dayNumber, daily, deal, streak, bestStreak, mistakeText, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is no mistakes, what the game
+  // itself calls Perfect.
+  const grade = (won, mistakes) => (!won ? 0 : mistakes ? 1 : 2);
+
+  const lib = { grade, SIZE, MISTAKES, parse, wordsOf, groupOf, check, tried, progress, rng, shuffled, dayNumber, daily, deal, streak, bestStreak, mistakeText, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.SortedLib = lib;
 })(this);
