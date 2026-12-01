@@ -149,6 +149,7 @@ test('the one-line strip says where you stand in a few words', () => {
   assert.equal(G.standing(board([row('Mia', 15), row('Ben', 10), row('Sam', 8, true), row('Lola', 3)])), '3rd of 4 · Mia leads on 15');
   assert.equal(G.standing(board([row('Mia', 15), row('Ben', 15), row('Sam', 8, true)])), '3rd of 3 · Ben and Mia lead on 15');
   assert.equal(G.standing(board([row('Mia', 9), row('Ruby', 8), row('Sam', 8, true)])), 'Joint 2nd of 3 · Mia leads on 9');
+  assert.equal(G.standing(board([row('Mia', 9), row('Ruby', 8), row('Sam', 8, true)]), true), '2nd of 3 · Mia leads on 9');
   assert.equal(G.standing(board([row('Mia', 2), row('Sam', 8, true)])), '1st of 2 on 8');
   assert.equal(G.standing(board([row('Mia', 8), row('Sam', 8, true)])), 'Joint 1st of 2 on 8');
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(G.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st']);

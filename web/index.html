@@ -126,8 +126,10 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .strip:active { background: var(--key); }
 @media (hover: hover) { .strip:hover { background: var(--key); } }
 .strip svg { flex: none; color: var(--faint); }
-.strip-a > span { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.35; }
-.strip-a b { font-weight: 500; margin-right: 8px; }
+/* A: the name, then where you stand; on a narrow screen the second part goes under, whole */
+.strip-a > span { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; column-gap: 8px; font-size: .9375rem; line-height: 1.35; }
+.strip-a > span > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-a b { font-weight: 500; }
 .strip-a b + span { color: var(--muted); }
 /* B: the name, then the top three today, you among them */
 .strip-b { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 10px 12px 16px; }
@@ -146,9 +148,9 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .gp-tabs { align-self: flex-start; }
 .gp-note { padding: 0 6px; font-size: .875rem; line-height: 1.4; color: var(--muted); }
 .board { display: flex; flex-direction: column; margin: 0; padding: 6px; list-style: none; background: var(--surface); border-radius: 22px; }
-.brow { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px; min-height: 62px; padding: 8px 12px 8px 4px; border-radius: 16px; }
-.brow + .brow { box-shadow: 0 -1px 0 var(--line); }
-.brow.me, .brow.me + .brow { box-shadow: none; }
+.brow { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px; min-height: 62px; padding: 8px 12px 8px 4px; border-radius: 16px; }
+.brow + .brow::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
+.brow.me::before, .brow.me + .brow::before { content: none; }
 .brow.me { background: var(--accent-soft); }
 .brow .pl { justify-self: center; font-size: 1rem; font-weight: 500; color: var(--muted); }
 .brow .who { display: grid; gap: 6px; min-width: 0; }
@@ -161,6 +163,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .wk i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--t-solve); }
 .wk i.later { opacity: .45; }
 .gp-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; padding: 2px 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); }
+.gp-key { text-align: center; }
 .gp-key span { display: inline-flex; align-items: center; gap: 6px; }
 .gp-key .t { width: 12px; height: 12px; border-radius: 3.5px; }
 .gp-invite { width: 100%; margin-top: 4px; }
@@ -723,7 +726,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
         b.append(head, chips);
       } else {
         const words = el('span');
-        words.append(el('b', '', g.name), el('span', '', said));
+        words.append(el('b', '', g.name), el('span', '', G.standing(rows, true)));
         b.append(words);
         b.insertAdjacentHTML('beforeend', CHEVRON);
       }
@@ -794,7 +797,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     }));
     const key2 = $('groupKey');
     if (today) key2.innerHTML = '<span><i class="t c"></i>Clean 2</span><span><i class="t s"></i>Solved 1</span><span><i class="t l"></i>Lost 0</span>';
-    else key2.textContent = 'A mark for each day from Monday, filled by its points';
+    else key2.replaceChildren(el('span', '', 'A mark a day from Monday, filled by its points'));
   }
   for (const [id, which] of [['tabToday', 'today'], ['tabWeek', 'week']]) $(id).addEventListener('click', () => { tab = which; drawGroup(); });
 

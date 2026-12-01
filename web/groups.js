@@ -106,12 +106,13 @@
   };
   const names = list => (list.length === 1 ? list[0] : list.length === 2 ? `${list[0]} and ${list[1]}` : `${list.length} people`);
   // Where you stand today, in a few words, for the home screen's one-line strip.
-  function standing(rows) {
+  // short: without "Joint", for the strip's one line (the group's page shows the tie).
+  function standing(rows, short) {
     const me = rows.find(r => r.me);
     const lead = rows.filter(r => r.place === 1);
     if (!rows.some(r => r.played)) return 'No one has played yet';
     if (!me || !me.played) return `${names(lead.map(r => r.name))} ${lead.length === 1 ? 'leads' : 'lead'} on ${lead[0].points}`;
-    const where = `${me.tied ? 'Joint ' : ''}${ordinal(me.place)} of ${rows.length}`;
+    const where = `${me.tied && !short ? 'Joint ' : ''}${ordinal(me.place)} of ${rows.length}`;
     if (me.place === 1) return `${where} on ${me.points}`;
     return `${where} · ${names(lead.map(r => r.name))} ${lead.length === 1 ? 'leads' : 'lead'} on ${lead[0].points}`;
   }
