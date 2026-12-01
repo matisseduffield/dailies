@@ -70,7 +70,7 @@ test('the puzzles and the rules in it are the website\'s, less the line the test
 // Named in the sources of the website and the Android app; never in the iPhone copy.
 const ELSEWHERE = [
   'installUpdate', 'checkUpdate', 'updateCard', 'Update available', 'Check for updates', 'selfUpdates',
-  'Get the Android app', 'pwa.js', 'manifest.json', 'installHint', 'Add to Home Screen', 'apple-touch-icon',
+  'pwa.js', 'manifest.json', 'installHint', 'Add to Home Screen', 'apple-touch-icon',
   '__VERSION__', 'Android', 'appassets.androidplatform.net', 'workers\\.dev', 'location.host', "m.platform === 'ios'",
   'navigator.share', 'navigator.clipboard', 'serverClock', "fetch('/now'", 'sessionStorage', 'theme-color',
   'module.exports', 'shared.css?v=', 'if (!app) return;',

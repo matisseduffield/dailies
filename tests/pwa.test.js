@@ -320,3 +320,16 @@ test('the service worker keeps the home page’s files as the page asks for them
   }
   assert.ok(fetched.includes('https://dailies.teloone.au/pwa.js'));
 });
+
+test('no page links to an Android app file: no .apk, no /app, no releases repository', () => {
+  // The Worker still answers /app for old links; no page links to the file.
+  const pages = fs.readdirSync(WEB, { recursive: true }).filter(f => String(f).endsWith('.html'));
+  assert.ok(pages.length >= 11);
+  for (const file of pages) {
+    const html = read(file).toString();
+    assert.doesNotMatch(html, /\.apk\b/i, file);
+    assert.doesNotMatch(html, /["'`](?:https?:\/\/[^"'`\s]*)?\/app\/?(?:[?#][^"'`]*)?["'`]/, file);
+    assert.doesNotMatch(html, /[-/]releases\b|githubusercontent/i, file);
+    assert.doesNotMatch(html, /Get the Android app|id="getApp"/, file);
+  }
+});
