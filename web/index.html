@@ -222,7 +222,12 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
    A card holds the group's day: its name, where you stand today, then the ten games' icons in
    Home's order, in colour where someone in the group has finished it today and faded where
    nobody has, with how many have under each; then who leads. */
-.sheet-body .gs-head { padding: 28px 6px 0; font-size: 1.75rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; }
+/* No group yet: a headline in Home's manner, then your own day as a group would show it,
+   from the results on this phone, so it is never made up and changes as you play */
+.sheet-body .gs-head { padding: 22px 6px 0; font-size: clamp(1.9rem, 9vw, 2.4rem); font-weight: 400; line-height: 1.15; letter-spacing: -.02em; }
+.gs-head b { font-weight: 400; color: var(--accent); }
+.gs-you { margin-top: 10px; }
+.sheet-body .gs-adds { padding: 0 6px; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
 .gcard:active { background: var(--key); }
@@ -858,22 +863,23 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   }
   // A person's row: their name, their points close behind it, and the ten games' icons
   // under. The week has "4 days played" where the icons go. A tap on a day's row opens it.
+  // A day's ten icons in Home's order: faded not played, a red line under lost, gold under clean.
+  function gameIcons(results) {
+    const body = el('span', 'iw'), icons = el('span', 'icons');
+    icons.setAttribute('aria-hidden', 'true');
+    for (const game of GAMES) {
+      const res = results[game.id], ic = el('span', `ic ${!res ? 'none' : res.g === 0 ? 'lost' : res.g === 2 ? 'clean' : ''}`);
+      ic.innerHTML = iconOf(game);
+      icons.append(ic);
+    }
+    body.append(icons);
+    return body;
+  }
   function personRow(r, today) {
     const row = el('li', r.me ? 'brow me' : 'brow');
     const who = el('span', 'who');
     who.append(el('span', 'nm', r.name), el('span', 'pts', r.points));
-    let body;
-    if (today) {
-      body = el('span', 'iw');
-      const icons = el('span', 'icons');
-      icons.setAttribute('aria-hidden', 'true');
-      for (const game of GAMES) {
-        const res = r.results[game.id], ic = el('span', `ic ${!res ? 'none' : res.g === 0 ? 'lost' : res.g === 2 ? 'clean' : ''}`);
-        ic.innerHTML = iconOf(game);
-        icons.append(ic);
-      }
-      body.append(icons);
-    } else body = el('span', 'sub', G.daysLine(r.days));
+    const body = today ? gameIcons(r.results) : el('span', 'sub', G.daysLine(r.days));
     row.append(who, body);
     // Said, as the order and the pictures can't be
     const said = `${G.ordinal(r.place)}${r.tied ? ', level' : ''}${r.me ? ', you' : ''}, ${pointsWord(r.points)}`;
@@ -1254,7 +1260,17 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     bad.setAttribute('role', 'alert');
     if (v === 'list') {
       const parts = [];
-      if (!groups.length) parts.push(el('p', 'gs-head', 'See how friends do on the day’s puzzles: a point for each one solved, two for a clean solve.'));
+      if (!groups.length) {
+        const head = el('p', 'gs-head', 'Play the day ');
+        head.append(el('b', '', 'with friends'));
+        const mine = G.tidyDay(myResults()[todayKey()] || {}), name = G.myName() || 'You', pts = G.points(mine);
+        const you = el('ol', 'board gs-you'), row = el('li', 'brow'), who = el('span', 'who');
+        who.append(el('span', 'nm', name), el('span', 'pts', pts));
+        row.append(who, gameIcons(mine));
+        you.append(row);
+        you.setAttribute('aria-label', `Your day as a group sees it: ${name}, ${pointsWord(pts)}: ${G.daySummary(mine)}`);
+        parts.push(head, you, el('p', 'gs-adds', 'Start a group and your friends’ days sit beside yours.'));
+      }
       else {
         if (listNote) parts.push(el('p', 'gp-note', listNote));
         const mine = el('nav', 'gs-cards');
