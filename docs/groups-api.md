@@ -2,8 +2,9 @@
 
 Groups let a few friends see how each other went on the day's puzzles. This is the
 contract between the pages (`web/groups.js`, the only file that talks to it) and the
-server. The prototype's stand-in is `scripts/groups-mock.mjs`; the real one is to be
-written from this page as part of the `dailies` Worker, with a D1 database.
+server. The server is the `dailies` Worker (`worker/worker.js`) with a D1 database
+(`docs/groups-server.md`); `scripts/groups-mock.mjs` is a stand-in for this computer that
+answers exactly as it does (a test compares the two).
 
 ## Principles
 
@@ -18,6 +19,13 @@ written from this page as part of the `dailies` Worker, with a D1 database.
   typed; the one time shared is Cluey's. No text is stored except names.
 - **First result stands.** A game's result for a day, once recorded, never changes.
   Sending it again is harmless, so a phone can resend whenever it is unsure.
+- **No spoilers.** Until you have a result of your own for a game on a day, everyone
+  else's result on it reaches you as its grade alone (see Reading a week).
+- **Agreed first.** Before a person first starts or joins a group, the app shows once what
+  is shared (their name and how each game went, with the people in the group), that names
+  must not be offensive or abusive and that people and groups can be reported and removed,
+  with the terms and the privacy policy, and one Agree button. The phone remembers it
+  (`groups.agreed`).
 
 ## Scoring (done by the pages, not the server)
 
@@ -39,7 +47,7 @@ no score: then `{ g }` alone is accepted (shown as "Solved" or "Lost").
 | hunch | w 0..1, n tries 1..6 | n ≤ 3 | Got it in 4 / Out of tries |
 | sorted | w 0..1, m mistakes 0..4, s groups found 0..4, t groups 4..4 | m = 0 | No mistakes / 2 mistakes / 2 of 4 sorted |
 | reach | w 0..1, n moves 0..5, p par 1..5 | n ≤ p | Solved in 4, par 3 / Gave up |
-| cluey | w 0..1, h helps 0..99, t seconds 0..359999 | h = 0 | 4:12, clean / 4:12, 2 helps / Gave up |
+| cluey | w 0..1, h helps 0..99, t seconds 0..359999 | h = 0 | 4:12 (Clean beside it) / 4:12, 2 helps / Gave up |
 | mend | w 0..1, l swaps left 0..20, a swaps allowed 1..40, e spare 0..20, u gave up 0..1 | l ≥ e | 2 of 24 swaps left / Gave up / Out of swaps |
 | dated | w 0..1, n placed 0..20, t cards 1..20, l lives 0..3 | l ≥ 3 | 7 of 7, 3 lives left / 5 of 7, out of lives |
 | overland | w 0..1, n guesses 1..40, b best 1..20 | n ≤ b | 4 guesses, best 4 / Lost, best 5 |
@@ -77,8 +85,9 @@ picture doesn't agree sends the result without it.
 | shunt | h if played in Hard mode, else empty | only that |
 
 Shunt has nothing more to draw than its moves against par, so its picture is a par meter.
-A person's pictures are shown only to someone who has finished that game today, or to the
-person themselves (`Groups.canSee`); the line and Clean are always shown.
+A person's line and picture of a game are shown only to someone who has finished that game
+that day, or to the person themselves (`Groups.seen`); before then the line is Solved, Clean
+or Lost, in the same place, and the server sends no more than that.
 
 ## Shapes
 
@@ -94,61 +103,109 @@ person themselves (`Groups.canSee`); the line and Clean are always shown.
 
 `Authorization: Bearer <memberId>.<secret>` on every request about one group. The
 server keeps only a hash of the secret (SHA-256 with a fixed prefix). A wrong secret,
-an unknown member, a member of another group and a group that is gone all answer the
-same `404 {"error":"No such group"}`, so none can be told from the others.
+an unknown member, a member of another group, someone removed and a group that is gone
+all answer the same `404 {"error":"No such group","code":"gone"}`, so none can be told
+from the others.
 
 ## Endpoints
 
-All under `https://dailies.teloone.au/api`. JSON in and out. Errors are
-`{ "error": "words" }` with the status below.
+All under `https://dailies.teloone.au/api`. JSON in and out. Every refusal is
+`{ "error": "words", "code": "..." }` with the status below.
 
 | Method and path | Body | Answer |
 | --- | --- | --- |
-| `POST /groups` | `{ name, me }` (group's name, your name) | `201 { id, name, me: { id, secret }, code, until }` |
-| `GET /codes/:code` | | `200 { id, name, members, full }`. Counted guess: see limits |
-| `POST /codes/:code/join` | `{ me }` | `201 { id, name, me: { id, secret } }`. `409` full |
+| `POST /groups` | `{ name, me }` (group's name, your name) | `201 { id, name, me: { id, secret, name }, code, until }`; `me.name` is your name as the filter left it |
+| `GET /codes/:code` | | `200 { name, members }`: enough to confirm a join, nothing else. Counted guess: see limits |
+| `POST /codes/:code/join` | `{ me }` | `201 { id, name, me: { id, secret, name } }`. `409` full |
 | `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
 | `PUT /groups/:id/days/:day` | `{ results: { game: result } }` | `200 { day, games }`: the games now recorded for you that day |
-| `PATCH /groups/:id` | `{ name }` | `200 { name }`. Anyone in the group may rename it |
+| `PATCH /groups/:id` | `{ name }` | `200 { name }`. Anyone in the group may rename it; filtered; six renames of a group an hour |
 | `PATCH /groups/:id/me` | `{ name }` | `200 { name }` |
 | `DELETE /groups/:id/me` | | `200 { ok: true }`. Leaving erases you |
-| `POST /groups/:id/code` | | `200 { code, until }`: the group's live code with another week, or a new one |
-| `POST /groups/:id/report` | `{}` | `202 { ok: true }` |
+| `DELETE /groups/:id/members/:memberId` | | `200 { ok: true }`. Anyone in the group may remove someone else; they are erased as if they had left. `404 no-member`; `400` for yourself (leave instead) |
+| `POST /groups/:id/code` | `{}` or `{ fresh: true }` | `200 { code, until }`: the live code as it is, or a new one once it has ended; `fresh` ends the old one at once (New code) |
+| `POST /groups/:id/report` | `{}`, or `{ member }` for one person | `202 { ok: true }`. `404 no-member` for anyone not in the group, or yourself |
 
-Statuses: `400` malformed or out of range, `404` no such code / group (see above),
-`405` wrong method, `409` group full, `413` body over 2 KB, `429` too many code
-guesses, `503` try again. The pages read `5xx` as "can't reach".
+| Status | code | The phone reads it as |
+| --- | --- | --- |
+| 400 | `bad-day` | a day the group never takes: counted as sent |
+| 400 | `bad-name` | that name can't be used |
+| 400 | `bad-request` | malformed (can't connect) |
+| 404 | `gone` | you are not in that group, or it is no more: **the only answer the phone forgets a group for** |
+| 404 | `no-code` | no group has that code |
+| 404 | `no-member` | no such person in the group |
+| 404 | `not-found` | no such route (can't connect) |
+| 405 | `not-allowed` | (can't connect) |
+| 409 | `full` | the group is full |
+| 413 | `too-long` | (can't connect) |
+| 422 | `bad-result` | a result that fails the check: kept, and tried again the next time the app starts |
+| 429 | `too-many` | try again shortly |
+| 503 | `try-again` | can't connect |
+
+The phone acts on a refusal only when it is JSON with one of these codes and the status
+that goes with it. Anything else, a 401, 403 or 404 from a challenge page, a proxy or a
+Worker without `/api` among them, is "can't connect", and nothing is forgotten or marked
+sent. Any 429, JSON or not, is "try again shortly".
 
 ## Results, idempotently
 
-`PUT /groups/:id/days/:day { results }` is refused whole (`400`) if any game in it is
-unknown or its result fails the check above. Otherwise it merges game by game: a game
+`PUT /groups/:id/days/:day { results }` is refused (`400 bad-day`) for a day the group
+doesn't take, and otherwise refused whole (`422 bad-result`) if any game in it is unknown
+or its result fails the check above. Otherwise it merges game by game: a game
 already recorded for that member and day keeps what it has, a new one is added. The
 phone keeps, per group and day, the games it has sent, and sends a game only once; a
 repeat is a no-op on both sides, and two phones sending in either order end the same.
 One request carries a whole day. The group's `version` goes up only when the merge
 added something.
 
-The server refuses (`400`) a day more than one day ahead of its own UTC date, more
-than seven days behind it, or earlier than the day before the member joined. (Phones
-only send days from the one they joined on; the day either side allows for time
-zones.) A phone treats a `400` on a day as sent, so a bad day can't jam its queue.
+The server takes today or yesterday somewhere on Earth (UTC-12 to UTC+14) by its own
+clock, and nothing earlier than the day before the member joined; any other day is
+`400 bad-day`. Each game keeps only its latest result on the phone, so there is never
+more than a day or so to send. A phone marks a day sent on `400 bad-day`, so a day the
+server will never take can't jam its queue. On `422` it marks nothing: it sends that
+day's games one by one, so the good ones land, keeps the refused one, and tries it again
+the next time the app starts (by then the server or the app may have been updated); the
+day window ends it within two days. No other refusal marks anything sent.
 
 ## When the pages ask
 
 Home never asks for anything: it only sends this phone's finished games, quietly, when
-it is shown (at most every 15 seconds). Standings are read when Groups or a group's page
-is opened. A group's page shows the last week it read, with this phone's own results
-added at once, and says in one line when the server can't be reached.
+it is shown and when the app comes back to the front (at most every 15 seconds). The game
+pages send nothing. Standings are read when Groups or a group's page is opened. A group's
+page shows the last week it read, with this phone's own results added at once, and says in
+one line when the server can't be reached or is busy.
+
+## Reading a week
+
+`GET /groups/:id?week=` gives every member's results for the week, except that for a day
+and game the member asking has no result of their own for, everyone else's result on it
+is `{ g }` alone: no numbers, no picture, no time. The asker's own results always come
+whole. Once theirs is recorded the group's version has moved on, so the next read is whole.
+
+## People: hide, report, remove
+
+From a person's page (not your own): **Hide** drops their row from every board on this
+phone, kept in `groups.hidden` on the phone and nowhere else, until shown again from the
+group's menu (Hidden people, there only when someone is hidden). **Report** (a second tap
+confirms) sends `POST /report { member }` and then hides them. **Remove from group** (a
+second tap confirms) erases them from the group; their phone's next request is
+`404 gone`. Report group, in the group's menu, also asks for a second tap.
 
 ## Codes and links
 
-A group has at most one live code. A code lasts seven days from the last time anyone
-in the group opened Invite (`POST /code`), which gives it another week. A code that has
-run out may later be given to another group. The link is
-`https://dailies.teloone.au/g/CODE`: the site answers it with the home page, which offers
-to join (the prototype redirects to `/?join=CODE`). The apps will want it as an app
-link. Codes are short, so code lookups and joins that miss are counted per network
+A group has at most one live code. A code lasts seven days from when it was made and is
+never stretched; Invite shows it, or makes a new one once it has ended, and New code ends
+it at once. A code that has run out may later be given to another group. Looking a code up
+gives the group's name and how many are in it, nothing else.
+
+The link is `https://dailies.teloone.au/g/CODE`. In a browser the site sends it on to
+`/?join=CODE`, and the home page offers to join. The iPhone app claims it (Associated
+Domains, `applinks:dailies.teloone.au`; the site's `apple-app-site-association` names
+`4CN49LRZ9H.com.matisseduffield.ladder` for `/g/*`) and the Android app claims it (an
+`autoVerify` intent filter for `https://dailies.teloone.au/g/*`; `assetlinks.json` is 404
+until its fingerprints are filled in). Either app, cold or running, opens its home page as
+`index.html?join=CODE`, the same step the website shows. Codes are short, so code lookups
+and joins that miss are counted per network
 address (kept only as a hashed stub): ten misses in an hour, then `429` until the hour
 is up. Hits don't count.
 
@@ -159,7 +216,9 @@ is up. Hits don't count.
 - `results (member_id, day, game, g, score)`, primary key `(member_id, day, game)`; `score`
   is the checked fields and picture as JSON, or null
 - `codes (code, group_id, expires)`
-- `reports (group_id, by_member, at, group_name, names)`: a copy of the names at the time
+- `reports (group_id, by_member, at, group_name, names, member_id, member_name)`: who
+  reported, the person reported (or null for the group) with their name as it stood, and
+  a copy of the names at the time
 - `guesses (who, n, since)`
 
 Nothing else: no addresses, no phones, no times of play.
@@ -172,9 +231,11 @@ Nothing else: no addresses, no phones, no times of play.
 - Result rows older than 35 days are deleted by a daily Cron Trigger. A group with no
   members is deleted with its codes at once. A member who leaves is deleted with
   their results; the others' boards simply lose that row.
-- Reports: one per member per group per day is kept; each is emailed or listed for
-  review. A group can be deleted by hand from the database; its members' next read
-  answers `404` and their phones forget it.
+- Reports: one a day from each member about each thing (the group, or one person) is
+  kept, by `noteReport(env, report)` in the Worker, the one place a report is written;
+  telling the owner by email is wired in there at deploy time. Nothing about reports is
+  open to the public. A group can be deleted by hand from the database; its members' next
+  read answers `404 gone` and their phones forget it.
 
 ## What the server must check
 
@@ -183,8 +244,9 @@ each result with the tables above (whole numbers, every field, no others, in ran
 grade agreeing, picture agreeing); the member's secret hash on every group request; the day window on
 `PUT`; names cleaned and filtered; body size; method per path; the code guess count. It
 must never send a secret or hash in any answer, and the group read lists only member
-ids and names. CORS: allow any origin (the pages run from the site, from
-`https://appassets.androidplatform.net` in the Android app and from `app://dailies` in
-the iPhone app; nothing rides on cookies), methods `GET POST PUT PATCH DELETE OPTIONS`,
+ids and names. CORS: only `https://dailies.teloone.au`,
+`https://appassets.androidplatform.net` (the Android app) and `app://dailies` (the iPhone
+app), never a computer's own origins; nothing rides on cookies. The stand-in serves the
+pages itself and sends CORS headers only with `--cors`. Methods `GET POST PUT PATCH DELETE OPTIONS`,
 headers `Authorization, Content-Type, If-None-Match`, expose `ETag`. Answers carry
 `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`.

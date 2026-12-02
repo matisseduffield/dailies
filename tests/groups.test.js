@@ -103,7 +103,8 @@ test('each game\'s line is rebuilt from a few numbers in the game\'s own words',
   assert.equal(line('reach', { w: 1, n: 4, p: 3 }), 'Solved in 4, par 3');
   assert.equal(line('reach', { w: 0, n: 2, p: 3 }), 'Gave up');
   const C = lib('cluey');
-  assert.equal(line('cluey', { w: 1, h: 0, t: 252 }), `${C.clock(252000)}, clean`);
+  // Clean is said by the tag beside the name, so the line is the time alone
+  assert.equal(line('cluey', { w: 1, h: 0, t: 252 }), C.clock(252000));
   assert.equal(line('cluey', { w: 1, h: 2, t: 3725 }), `${C.clock(3725000)}, 2 helps`);
   assert.equal(line('cluey', { w: 0, h: 1, t: 60 }), 'Gave up');
   assert.equal(line('mend', { w: 1, l: 2, a: 24, e: 3, u: 0 }), '2 of 24 swaps left');
@@ -123,8 +124,9 @@ test('each game\'s line is rebuilt from a few numbers in the game\'s own words',
   assert.equal(line('shunt', { w: 1, n: 14, p: 12, u: 0 }), T.scoreText(14, 12, { won: true }));
   assert.equal(line('shunt', { w: 0, n: 5, p: 12, u: 1 }), T.scoreText(5, 12, { won: false, gaveUp: true }));
   assert.equal(line('shunt', { w: 0, n: 30, p: 12, u: 0 }), T.scoreText(30, 12, { won: false, gaveUp: false }));
-  // No score (a result saved before scores), or nothing at all
+  // No more than a grade (held back, or saved before scores), or nothing at all
   assert.equal(G.lineOf('hunch', { g: 1 }), 'Solved');
+  assert.equal(G.lineOf('hunch', { g: 2 }), 'Clean');
   assert.equal(G.lineOf('hunch', { g: 0 }), 'Lost');
   assert.equal(G.lineOf('hunch', null), 'Not played');
 });
@@ -195,6 +197,8 @@ test('every game says what clean is in a few plain words, beside the rule that g
     assert.ok(typeof rule === 'string' && rule.length > 3 && rule.length <= 40, game);
     assert.match(rule, /^[A-Z][a-z ,]+$/, game);
   }
+  // One wording for one rule: each game clean at par or under says so the same way.
+  for (const game of ['slugle', 'reach', 'shunt']) assert.match(G.SPEC[game].rule, /^At par or under\b/, game);
   // The sheet is built from those words, in Home's order
   const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   assert.match(page, /\$\('rulesList'\)\.replaceChildren\(\.\.\.GAMES\.map\(game => \{[\s\S]*?G\.SPEC\[game\.id\]\.rule/);
@@ -219,25 +223,39 @@ test('each picture has words for a screen reader that give nothing away', () => 
   assert.equal(G.daySummary({ hunch: { g: 2 }, sorted: { g: 2 }, reach: { g: 1 }, mend: { g: 0 } }), '2 clean, 1 solved, 1 lost, 6 not played');
   assert.equal(G.daySummary({}), '10 not played');
 });
-test('a picture is shown only to someone who has finished that game today', () => {
+test('how someone did is shown whole only to someone who has finished that game today', () => {
   assert.equal(G.canSee('hunch', { hunch: { g: 0 } }), true);
   assert.equal(G.canSee('hunch', { hunch: { g: 2, w: 1, n: 2 } }), true);
   assert.equal(G.canSee('hunch', { sorted: { g: 1 } }), false);
   assert.equal(G.canSee('hunch', {}), false);
   assert.equal(G.canSee('hunch', undefined), false);
-  // The page asks for it per game, and the person themselves always sees their own
+  // Before then: the grade alone, and its line is Solved, Clean or Lost. Nothing the game hides.
+  const overland = { g: 1, w: 1, n: 6, b: 4, v: '221122' }, slugle = { g: 2, w: 1, s: 5, p: 5, h: 0, v: 'sssss' };
+  assert.deepEqual(G.seen('overland', overland, {}, false), { g: 1 });
+  assert.equal(G.lineOf('overland', G.seen('overland', overland, {}, false)), 'Solved');
+  assert.equal(G.lineOf('slugle', G.seen('slugle', slugle, { hunch: { g: 1 } }, false)), 'Clean');
+  assert.equal(G.lineOf('dated', G.seen('dated', { g: 0, w: 0, n: 5, t: 7, l: 0 }, {}, false)), 'Lost');
+  for (const [game, r] of [['overland', overland], ['slugle', slugle]]) assert.doesNotMatch(G.lineOf(game, G.seen(game, r, {}, false)), /\d|best|par/);
+  // Once finished, or for your own: whole, the line in the game's words.
+  assert.equal(G.lineOf('overland', G.seen('overland', overland, { overland: { g: 0 } }, false)), '6 guesses, best 4');
+  assert.equal(G.lineOf('slugle', G.seen('slugle', slugle, {}, true)), 'Solved in 5, par 5');
+  assert.equal(G.seen('hunch', null, {}, false), null);
+  // The page draws every line and picture from what seen() gives, and Clean once
   const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
-  assert.match(page, /res && \(r\.me \|\| G\.canSee\(game\.id, mine\)\) \? picture\(game\.id, res\) : null/);
+  assert.match(page, /const res = G\.seen\(game\.id, r\.results\[game\.id\] \|\| null, mine, r\.me\)/);
+  assert.match(page, /const pic = whole \? picture\(game\.id, res\) : null;/);
+  assert.match(page, /if \(whole && res\.g === 2\) top\.append\(el\('span', 'clean-tag', 'Clean'\)\);/);
   assert.match(page, /const mine = myResults\(\)\[todayKey\(\)\] \|\| \{\};/);
 });
 
 // ---- from saved results to a day's results ----
 const lostOf = r => !!r.lost;
-test('a game counts once finished; one saved before scores is solved unless lost', () => {
+test('a game counts once finished; one saved before grades goes only if lost, as a win then can\'t say if it was clean', () => {
   assert.equal(G.resultOf('hunch', null, false), null);
   assert.equal(G.resultOf('hunch', { started: true }, false), null);
   assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 2', grade: 2, score: { w: 1, n: 2 } }, false), { g: 2, w: 1, n: 2 });
-  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 5' }, false), { g: 1 });
+  assert.equal(G.resultOf('hunch', { text: 'Got it in 2' }, false), null);
+  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 5', grade: 1 }, false), { g: 1 });
   assert.deepEqual(G.resultOf('hunch', { text: 'Out of tries' }, true), { g: 0 });
   assert.deepEqual(G.resultOf('hunch', { text: 'Odd', grade: 2, score: { w: 1, n: 99 } }, false), { g: 2 });
   // A picture that doesn't agree is left off, and the rest still goes
@@ -251,7 +269,7 @@ test('the saved results become each day\'s results', () => {
     null, { date: today, text: '' }, null, null, null, null, { date: today, text: '', lost: true },
   ];
   assert.deepEqual(G.dayResults(saved, lostOf), {
-    '2026-12-03': { slugle: { g: 2, w: 1, s: 5, p: 5, h: 0 }, cluey: { g: 1 }, shunt: { g: 0 } },
+    '2026-12-03': { slugle: { g: 2, w: 1, s: 5, p: 5, h: 0 }, shunt: { g: 0 } },
     '2026-12-02': { sorted: { g: 0, w: 0, m: 4, s: 1, t: 4 } },
   });
   assert.equal(G.keyOf('Mon Nov 30 2026'), '2026-11-30');
@@ -317,11 +335,12 @@ test('codes are four letters with no vowels, from typing or a link', () => {
   assert.equal(G.goodCode('BXMT'), true);
   assert.equal(G.goodCode('BXM'), false);
   assert.equal(G.goodCode('BAMT'), false);
-  assert.equal(G.codeIn('/g/bxmt', ''), 'BXMT');
-  assert.equal(G.codeIn('/', '?join=QHRN'), 'QHRN');
-  assert.equal(G.codeIn('/', '?row=2&join=QHRN'), 'QHRN');
-  assert.equal(G.codeIn('/g/BAMT', ''), '');
-  assert.equal(G.codeIn('/g/BXMTX', ''), '');
+  assert.equal(G.codeIn('?join=QHRN'), 'QHRN');
+  assert.equal(G.codeIn('?join=qhrn'), 'QHRN');
+  assert.equal(G.codeIn('?a=1&join=QHRN'), 'QHRN');
+  assert.equal(G.codeIn('?join=BAMT'), '');
+  assert.equal(G.codeIn('?join=BXMTX'), '');
+  assert.equal(G.codeIn(''), '');
   assert.equal(G.inviteLink('BXMT'), 'https://dailies.teloone.au/g/BXMT');
 });
 
@@ -346,6 +365,11 @@ test('Home draws nothing about groups and fetches nothing: it only sends this ph
   // The menu's Groups row is the way in, above About
   assert.ok(page.indexOf('id="groupsRow"') > 0 && page.indexOf('id="groupsRow"') < page.indexOf('id="version"'));
   assert.doesNotMatch(page, /#menuBtn[^{]*group/i);
+  // Sent too when the app comes back to the front (and on iPhone, when the clock is retaken)
+  assert.match(page, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(!document\.hidden\) render\(\); \}\);/);
+  assert.match(page, /addEventListener\('clock', render\);/);
+  // The ten game pages load no Groups and talk to no server
+  for (const game of G.GAMES) assert.doesNotMatch(fs.readFileSync(path.join(WEB, game, 'index.html'), 'utf8'), /groups\.js|fetch\(/, game);
 });
 
 // ---- the stand-in server keeps the API's promises ----
@@ -364,23 +388,24 @@ test('the API: start, join by code, results checked and first-stands, no secrets
   assert.ok(G.goodCode(made.data.code));
   const sam = made.data.me, id = made.data.id;
   const look = await ask('GET', `/codes/${made.data.code.toLowerCase()}`);
-  assert.deepEqual([look.status, look.data.name, look.data.members, look.data.full], [200, 'Thursday lot', 1, false]);
+  assert.deepEqual([look.status, look.data], [200, { name: 'Thursday lot', members: 1 }]);
   const mia = (await ask('POST', `/codes/${made.data.code}/join`, { me: 'Mia' })).data.me;
   const day = `/groups/${id}/days/2026-12-03`;
   assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 1, w: 1, n: 4 } } }, sam)).data, { day: '2026-12-03', games: ['hunch'] });
   // A picture that doesn't agree with its score is refused
-  assert.equal((await ask('PUT', day, { results: { reach: { g: 2, w: 1, n: 3, p: 3, v: '+x' } } }, sam)).status, 400);
+  assert.equal((await ask('PUT', day, { results: { reach: { g: 2, w: 1, n: 3, p: 3, v: '+x' } } }, sam)).status, 422);
   // The first one stands; a gap is filled
   assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 2, w: 1, n: 2 }, sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } }, sam)).data.games.sort(), ['hunch', 'sorted']);
   // Anything not whole, in range and agreeing is refused, as is a day out of range
   for (const results of [{ hunch: { g: 1, w: 1, n: 9 } }, { hunch: { g: 2, w: 1, n: 5 } }, { hunch: { g: 1, w: 1, n: 4, note: 'hi' } }, { chess: { g: 1 } }, {}, 'x']) {
-    assert.equal((await ask('PUT', day, { results }, sam)).status, 400, JSON.stringify(results));
+    assert.equal((await ask('PUT', day, { results }, sam)).status, 422, JSON.stringify(results));
   }
   assert.equal((await ask('PUT', `/groups/${id}/days/2026-11-01`, { results: { hunch: { g: 1 } } }, sam)).status, 400);
   const read = await ask('GET', `/groups/${id}?week=2026-11-30`, null, mia);
   assert.equal(read.status, 200);
   assert.deepEqual(read.data.members.map(m => m.name), ['Sam', 'Mia']);
-  assert.deepEqual(read.data.days, { '2026-12-03': { [sam.id]: { hunch: { g: 1, w: 1, n: 4 }, sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } } });
+  // Mia has played neither, so Sam's come as their grades alone.
+  assert.deepEqual(read.data.days, { '2026-12-03': { [sam.id]: { hunch: { g: 1 }, sorted: { g: 2 } } } });
   assert.ok(!JSON.stringify(read.data).includes(sam.secret) && !JSON.stringify(read.data).includes('hash'));
   // A wrong secret is no group at all.
   assert.equal((await ask('GET', `/groups/${id}?week=2026-11-30`, null, { id: sam.id, secret: 'x'.repeat(32) })).status, 404);

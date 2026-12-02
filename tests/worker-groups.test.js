@@ -137,7 +137,7 @@ test('starting a group needs both names, cleaned', { skip }, async t => {
   for (const body of [{}, { name: 'Crew' }, { me: 'Sam' }, { name: '   ', me: 'Sam' }, { name: 'Crew', me: '\u0000\u0007\n' }, { name: 'Crew', me: '<<>>' }, { name: 7, me: 'Sam' }, { name: ['Crew'], me: 'Sam' }]) {
     const r = await call('POST', '/api/groups', { body });
     assert.equal(r.status, 400, JSON.stringify(body));
-    assert.deepEqual(r.body, { error: 'A name for you and for the group' });
+    assert.deepEqual(r.body, { error: 'A name for you and for the group', code: 'bad-name' });
   }
   const r = await call('POST', '/api/groups', { body: { name: ' The\tThursday\n<b>lot</b> ' + 'x'.repeat(60), me: 'Samantha Josephine Smithers-Jones', extra: 'ignored' } });
   assert.equal(r.status, 201);
@@ -156,12 +156,12 @@ test('names are cut by characters, not halves of an emoji, and crude words are s
   assert.equal(r.body.name, 'Sam *** *** slot');
 });
 
-test('a code tells what group it leads to; lower case is read as capitals', { skip }, async t => {
+test('a code tells only the group\'s name and how many are in it; lower case is read as capitals', { skip }, async t => {
   const { start, call, join } = await setup(t);
   const g = await start();
   const r = await call('GET', `/api/codes/${g.code}`);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { id: g.id, name: 'Thursday lot', members: 1, full: false });
+  assert.deepEqual(r.body, { name: 'Thursday lot', members: 1 });
   assert.equal((await call('GET', `/api/codes/${g.code.toLowerCase()}`)).status, 200);
   await join(g.code, 'Mia');
   assert.equal((await call('GET', `/api/codes/${g.code}`)).body.members, 2);
@@ -175,23 +175,24 @@ test('joining by code adds you with your own secret and moves the version on', {
   assert.equal(you.id, g.id);
   assert.equal(you.name, 'Thursday lot');
   assert.match(you.me.secret, /^[A-Za-z0-9_-]{32}$/);
+  assert.equal(you.me.name, 'Mia');
   assert.notEqual(you.me.id, g.me.id);
   const board = (await week(g.id, you.me)).body;
   assert.equal(board.version, before + 1);
   assert.deepEqual(board.members.map(m => m.name), ['Sam', 'Mia']);
   const r = await call('POST', `/api/codes/${g.code}/join`, { body: { me: ' ' } });
   assert.equal(r.status, 400);
-  assert.deepEqual(r.body, { error: 'A name' });
+  assert.deepEqual(r.body, { error: 'A name', code: 'bad-name' });
 });
 
 test('a group takes 20 people and then answers 409', { skip }, async t => {
   const { start, join, call } = await setup(t);
   const g = await start();
   for (let i = 1; i < 20; i++) await join(g.code, `P${i}`, `10.0.${i}.1`);
-  assert.deepEqual((await call('GET', `/api/codes/${g.code}`)).body.full, true);
+  assert.deepEqual((await call('GET', `/api/codes/${g.code}`)).body.members, 20);
   const r = await call('POST', `/api/codes/${g.code}/join`, { body: { me: 'One more' }, ip: '10.9.9.9' });
   assert.equal(r.status, 409);
-  assert.deepEqual(r.body, { error: 'The group is full' });
+  assert.deepEqual(r.body, { error: 'The group is full', code: 'full' });
 });
 
 // ---------------------------------------------------------------- who is asking
@@ -199,7 +200,7 @@ test('a group takes 20 people and then answers 409', { skip }, async t => {
 test('a wrong secret, an unknown member, another group\'s member and a gone group all answer alike', { skip }, async t => {
   const { start, call, week } = await setup(t);
   const a = await start('A', 'Sam', '10.0.0.1'), b = await start('B', 'Ivy', '10.0.0.2');
-  const same = { error: 'No such group' };
+  const same = { error: 'No such group', code: 'gone' };
   const tries = [
     week(a.id, { id: a.me.id, secret: b.me.secret }),
     week(a.id, { id: 'n'.repeat(16), secret: a.me.secret }),
@@ -244,7 +245,8 @@ test('a week reads members, days and the version, with an ETag and 304 when unch
   assert.deepEqual(r.body, {
     id: g.id, name: 'Thursday lot', version: 4, week: MONDAY,
     members: [{ id: g.me.id, name: 'Sam' }, { id: you.me.id, name: 'Mia' }],
-    days: { [TODAY]: { [g.me.id]: { hunch: GOOD.hunch, sorted: { g: 1 } } }, [addDays(TODAY, -1)]: { [you.me.id]: { reach: GOOD.reach } } },
+    // Sam has no Reach of their own yesterday, so Mia's comes as its grade alone.
+    days: { [TODAY]: { [g.me.id]: { hunch: GOOD.hunch, sorted: { g: 1 } } }, [addDays(TODAY, -1)]: { [you.me.id]: { reach: { g: 2 } } } },
   });
   const again = await week(g.id, g.me, MONDAY, { 'If-None-Match': `"${r.body.version}"` });
   assert.equal(again.status, 304);
@@ -260,7 +262,7 @@ test('week must be a real Monday', { skip }, async t => {
   for (const w of ['', addDays(MONDAY, 1), '2026-13-01', '2026-02-30', '30-11-2026', 'x']) {
     const r = await call('GET', `/api/groups/${g.id}?week=${w}`, { auth: g.me });
     assert.equal(r.status, 400, w);
-    assert.deepEqual(r.body, { error: 'week is a Monday, YYYY-MM-DD' });
+    assert.deepEqual(r.body, { error: 'week is a Monday, YYYY-MM-DD', code: 'bad-request' });
   }
   assert.equal((await call('GET', `/api/groups/${g.id}`, { auth: g.me })).status, 400);
 });
@@ -299,10 +301,10 @@ test('an older game\'s { g } alone is taken; with a picture and no score it is n
   const { start, put } = await setup(t);
   const g = await start();
   assert.equal((await put(g.id, g.me, { mend: { g: 1 }, dated: { g: 0 } })).status, 200);
-  assert.equal((await put(g.id, g.me, { cluey: { g: 1, v: '#########' } })).status, 400);
+  assert.equal((await put(g.id, g.me, { cluey: { g: 1, v: '#########' } })).status, 422);
 });
 
-test('a result is refused whole when anything in it is wrong', { skip }, async t => {
+test('a result is refused whole, 422, when anything in it is wrong', { skip }, async t => {
   const { start, put, week, tick } = await setup(t);
   const g = await start();
   const wrong = {
@@ -327,19 +329,20 @@ test('a result is refused whole when anything in it is wrong', { skip }, async t
   };
   for (const [why, results] of Object.entries(wrong)) {
     const r = await put(g.id, g.me, results);
-    assert.equal(r.status, 400, why);
+    assert.equal(r.status, 422, why);
+    assert.equal(r.body.code, 'bad-result', why);
     assert.match(r.body.error, /^Not a result for /, why);
   }
   tick(61 * 1000);
   for (const [game, v] of Object.entries(BAD_PICTURE)) {
     const r = await put(g.id, g.me, { [game]: { ...GOOD[game], v } });
-    assert.equal(r.status, 400, game);
+    assert.equal(r.status, 422, game);
   }
   tick(61 * 1000); // past the write limit's minute
   for (const results of [undefined, null, [], {}, 'hunch', [{ hunch: { g: 1 } }]]) {
     const r = await put(g.id, g.me, results);
-    assert.equal(r.status, 400);
-    assert.deepEqual(r.body, { error: 'results: { game: result }' });
+    assert.equal(r.status, 422);
+    assert.deepEqual(r.body, { error: 'results: { game: result }', code: 'bad-result' });
   }
   assert.deepEqual((await week(g.id, g.me)).body.days, {});
 });
@@ -362,7 +365,7 @@ test('the server\'s rule for a result is the pages\' rule (Groups.check), case b
     if (rnd() < 0.05) r.extra = 1;
     if (rnd() < 0.05) delete r[pick(Object.keys(spec.fields))];
     r.g = rnd() < 0.7 && Object.keys(spec.fields).every(k => Number.isInteger(r[k])) ? Groups.gradeFrom(game, r) : pick([0, 1, 2]);
-    const want = Groups.check(game, r) ? 200 : 400;
+    const want = Groups.check(game, r) ? 200 : 422;
     if (want === 200) taken++;
     const got = await put(g.id, g.me, { [game]: r });
     assert.equal(got.status, want, `${game} ${JSON.stringify(r)}`);
@@ -384,7 +387,9 @@ test('only today or yesterday somewhere on Earth is taken, and not before the da
     assert.equal(r.status, 400, day);
   }
   const r = await put(g.id, g.me, { hunch: { g: 1 } }, addDays(TODAY, -3));
-  assert.deepEqual(r.body, { error: 'Not a day this group takes' });
+  assert.deepEqual(r.body, { error: 'Not a day this group takes', code: 'bad-day' });
+  // A day out of range is 400 even with a result that would fail the check: the day decides first.
+  assert.equal((await put(g.id, g.me, { hunch: { g: 3 } }, addDays(TODAY, -3))).status, 400);
 });
 
 test('the day window follows the clock: late in the UTC day, two days back is gone and tomorrow is today somewhere', { skip }, async t => {
@@ -461,19 +466,33 @@ test('the last one out takes the group and its code with them', { skip }, async 
   assert.equal((await call('GET', `/api/codes/${g.code}`)).status, 404);
 });
 
-test('Invite gives the live code another week, or a new one once it has run out', { skip }, async t => {
+test('Invite gives the live code as it is, never stretched, and a new one once it has ended', { skip }, async t => {
   const { start, call, tick } = await setup(t);
   const g = await start();
   tick(3 * DAY);
   const r = await call('POST', `/api/groups/${g.id}/code`, { auth: g.me });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { code: g.code, until: NOW + 10 * DAY });
-  tick(10 * DAY);
+  assert.deepEqual(r.body, { code: g.code, until: NOW + 7 * DAY });
+  tick(4 * DAY);
   assert.equal((await call('GET', `/api/codes/${g.code}`)).status, 404);
   const fresh = await call('POST', `/api/groups/${g.id}/code`, { auth: g.me });
   assert.match(fresh.body.code, /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
-  assert.equal(fresh.body.until, NOW + 20 * DAY);
-  assert.equal((await call('GET', `/api/codes/${fresh.body.code}`)).body.id, g.id);
+  assert.equal(fresh.body.until, NOW + 14 * DAY);
+  assert.equal((await call('GET', `/api/codes/${fresh.body.code}`)).body.name, 'Thursday lot');
+});
+
+test('New code ends the old one at once', { skip }, async t => {
+  const { start, call, db } = await setup(t);
+  const g = await start();
+  const r = await call('POST', `/api/groups/${g.id}/code`, { body: { fresh: true }, auth: g.me });
+  assert.equal(r.status, 200);
+  assert.notEqual(r.body.code, g.code);
+  assert.equal(r.body.until, NOW + 7 * DAY);
+  const miss = await call('GET', `/api/codes/${g.code}`);
+  assert.deepEqual([miss.status, miss.body.code], [404, 'no-code']);
+  assert.equal((await call('POST', `/api/codes/${g.code}/join`, { body: { me: 'Late' } })).status, 404);
+  assert.equal((await call('GET', `/api/codes/${r.body.code}`)).status, 200);
+  assert.deepEqual(db.prepare('SELECT code FROM codes').all().map(x => x.code), [r.body.code]);
 });
 
 test('a code that has run out may be given to another group; a live one never is', { skip }, async t => {
@@ -510,9 +529,113 @@ test('a report is kept once per member per group per day, with a copy of the nam
   assert.equal(rows.length, 2);
   assert.equal(rows[0].group_name, 'Thursday lot');
   assert.deepEqual(JSON.parse(rows[0].names), ['Sam', 'Mia']);
+  assert.equal(rows[0].member_id, null);
   tick(DAY + 1000);
   await call('POST', `/api/groups/${g.id}/report`, { auth: you.me });
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM reports').get().n, 3);
+});
+
+test('a person can be reported: who reported, whom, and their name as it stood are kept', { skip }, async t => {
+  const { start, join, call, db } = await setup(t);
+  const g = await start();
+  const you = await join(g.code, 'Mia');
+  const r = await call('POST', `/api/groups/${g.id}/report`, { body: { member: you.me.id }, auth: g.me });
+  assert.deepEqual([r.status, r.body], [202, { ok: true }]);
+  // Once a day about the same person; the group itself is another thing.
+  await call('POST', `/api/groups/${g.id}/report`, { body: { member: you.me.id }, auth: g.me });
+  await call('POST', `/api/groups/${g.id}/report`, { body: {}, auth: g.me });
+  const rows = db.prepare('SELECT by_member, member_id, member_name, group_name, names FROM reports ORDER BY member_id IS NULL').all();
+  assert.deepEqual(rows.map(x => [x.by_member, x.member_id, x.member_name, x.group_name]), [[g.me.id, you.me.id, 'Mia', 'Thursday lot'], [g.me.id, null, null, 'Thursday lot']]);
+  // Not yourself, nobody unknown, nobody in another group.
+  const other = await start('Other', 'Ivy', '10.7.7.7');
+  for (const member of [g.me.id, 'n'.repeat(16), other.me.id, 7]) {
+    const no = await call('POST', `/api/groups/${g.id}/report`, { body: { member }, auth: g.me });
+    assert.deepEqual([no.status, no.body.code], [404, 'no-member'], String(member));
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM reports').get().n, 2);
+});
+
+test('reports are kept by one function, noteReport, and nothing new is open to the public', { skip }, async t => {
+  const source = fs.readFileSync(path.join(__dirname, '../worker/worker.js'), 'utf8');
+  assert.equal((source.match(/INSERT INTO reports/g) || []).length, 1);
+  assert.match(source, /async function noteReport\(env, report\) \{\n  await env\.DB\.prepare\(\n    'INSERT INTO reports/);
+  assert.match(source, /email is wired in here when the Worker is deployed/);
+  assert.equal((source.match(/noteReport\(env, /g) || []).length, 2); // the function and its one call
+  assert.doesNotMatch(source, /\bfetch\([^)]*(mail|smtp|resend|sendgrid)/i);
+  const { start, call } = await setup(t);
+  const g = await start();
+  for (const url of ['/api/reports', `/api/groups/${g.id}/reports`, '/api/report']) {
+    for (const auth of [undefined, g.me]) assert.equal((await call('GET', url, { auth })).status, 404, url);
+  }
+});
+
+test('anyone in a group may remove someone else; their results go, and their phone is told the group is gone', { skip }, async t => {
+  const { start, join, put, call, week, db } = await setup(t);
+  const g = await start();
+  const mia = await join(g.code, 'Mia', '10.5.5.1'), ben = await join(g.code, 'Ben', '10.5.5.2');
+  await put(g.id, mia.me, { hunch: GOOD.hunch });
+  const v = (await week(g.id, g.me)).body.version;
+  const r = await call('DELETE', `/api/groups/${g.id}/members/${mia.me.id}`, { auth: ben.me });
+  assert.deepEqual([r.status, r.body], [200, { ok: true }]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM results WHERE member_id = ?').get(mia.me.id).n, 0);
+  const board = (await week(g.id, g.me)).body;
+  assert.deepEqual(board.members.map(m => m.name), ['Sam', 'Ben']);
+  assert.equal(board.version, v + 1);
+  for (const asked of [week(g.id, mia.me), put(g.id, mia.me, { sorted: { g: 1 } })]) {
+    const gone = await asked;
+    assert.deepEqual([gone.status, gone.body], [404, { error: 'No such group', code: 'gone' }]);
+  }
+  // Again, someone unknown, or someone in another group: no such person. Yourself: leave instead.
+  const other = await start('Other', 'Ivy', '10.5.5.3');
+  for (const id of [mia.me.id, 'n'.repeat(16), other.me.id]) {
+    const no = await call('DELETE', `/api/groups/${g.id}/members/${id}`, { auth: g.me });
+    assert.deepEqual([no.status, no.body.code], [404, 'no-member'], id);
+  }
+  assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${g.me.id}`, { auth: g.me })).status, 400);
+  assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${ben.me.id}`, { auth: other.me })).status, 404);
+  assert.equal((await call('GET', `/api/groups/${g.id}/members/${ben.me.id}`, { auth: g.me })).status, 405);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM members WHERE id = ?').get(ben.me.id).n, 1);
+});
+
+test('a rename goes through the word filter, and a group is renamed six times an hour at most', { skip }, async t => {
+  const { start, join, call, tick } = await setup(t);
+  const g = await start();
+  const you = await join(g.code, 'Mia');
+  const r = await call('PATCH', `/api/groups/${g.id}`, { body: { name: 'The 5lut club' }, auth: you.me });
+  assert.equal(r.body.name, 'The *** club');
+  for (let i = 0; i < 5; i++) assert.equal((await call('PATCH', `/api/groups/${g.id}`, { body: { name: `Name ${i}` }, auth: i % 2 ? g.me : you.me })).status, 200);
+  const no = await call('PATCH', `/api/groups/${g.id}`, { body: { name: 'One more' }, auth: g.me });
+  assert.deepEqual([no.status, no.body.code], [429, 'too-many']);
+  // Your own name is not held by it.
+  assert.equal((await call('PATCH', `/api/groups/${g.id}/me`, { body: { name: 'Samuel' }, auth: g.me })).status, 200);
+  tick(60 * 60 * 1000 + 1);
+  assert.equal((await call('PATCH', `/api/groups/${g.id}`, { body: { name: 'Later' }, auth: g.me })).status, 200);
+});
+
+// ---------------------------------------------------------------- no spoilers
+
+test('until you have finished a game that day, other people\'s results on it come as their grade alone', { skip }, async t => {
+  const { start, join, put, week } = await setup(t);
+  const g = await start();
+  const mia = await join(g.code, 'Mia');
+  // Mia's Overland gives the shortest route (best 4); her Slugle, par.
+  const overland = { g: 1, w: 1, n: 6, b: 4, v: '221122' }, slugle = { g: 1, w: 1, s: 7, p: 5, h: 1, v: 'sshssss' };
+  await put(g.id, mia.me, { overland, slugle, sorted: { g: 0, w: 0, m: 4, s: 1, t: 4, v: '0xxxx' } });
+  const held = (await week(g.id, g.me)).body.days[TODAY][mia.me.id];
+  assert.deepEqual(held, { slugle: { g: 1 }, sorted: { g: 0 }, overland: { g: 1 } });
+  // Mia's own always come whole.
+  assert.deepEqual((await week(g.id, mia.me)).body.days[TODAY][mia.me.id], { slugle, sorted: { g: 0, w: 0, m: 4, s: 1, t: 4, v: '0xxxx' }, overland });
+  // Once Sam's Overland is in, Mia's comes whole; her Slugle stays a grade.
+  await put(g.id, g.me, { overland: { g: 0, w: 0, n: 9, b: 4, v: '011101110' } });
+  const after = (await week(g.id, g.me)).body.days[TODAY][mia.me.id];
+  assert.deepEqual(after.overland, overland);
+  assert.deepEqual(after.slugle, { g: 1 });
+  // Yesterday's Overland is another day: held until Sam has one for that day too.
+  await put(g.id, mia.me, { overland: { g: 2, w: 1, n: 4, b: 4, v: '2222' } }, addDays(TODAY, -1));
+  assert.deepEqual((await week(g.id, g.me)).body.days[addDays(TODAY, -1)][mia.me.id].overland, { g: 2 });
+  // Nothing held back ever carries a number or picture, whatever the game.
+  await put(g.id, mia.me, GOOD);
+  for (const r of Object.values((await week(g.id, g.me)).body.days[TODAY][mia.me.id])) if (!('w' in r)) assert.deepEqual(Object.keys(r), ['g']);
 });
 
 // ---------------------------------------------------------------- limits
@@ -524,11 +647,11 @@ test('ten wrong codes an hour from one network, then 429 until the hour is up; h
   for (let i = 0; i < 10; i++) {
     const r = await call(i % 2 ? 'GET' : 'POST', i % 2 ? '/api/codes/AAAA' : '/api/codes/AAAA/join', { body: { me: 'x' } });
     assert.equal(r.status, 404);
-    assert.deepEqual(r.body, { error: 'No such code' });
+    assert.deepEqual(r.body, { error: 'No such code', code: 'no-code' });
   }
   const r = await call('GET', `/api/codes/${g.code}`);
   assert.equal(r.status, 429);
-  assert.deepEqual(r.body, { error: 'Too many tries' });
+  assert.deepEqual(r.body, { error: 'Too many tries', code: 'too-many' });
   assert.equal((await call('POST', `/api/codes/${g.code}/join`, { body: { me: 'x' } })).status, 429);
   // Another network is not held up.
   assert.equal((await call('GET', `/api/codes/${g.code}`, { ip: '2001:db8:1:2:3:4:5:6' })).status, 200);
@@ -539,6 +662,17 @@ test('ten wrong codes an hour from one network, then 429 until the hour is up; h
   assert.ok(!JSON.stringify(db.prepare('SELECT * FROM counts').all()).includes('203.0.113.5'));
   tick(60 * 60 * 1000 + 1);
   assert.equal((await call('GET', `/api/codes/${g.code}`)).status, 200);
+});
+
+test('an IPv6 address counts by its network, written out in full first, so no part of the host is kept', { skip }, async t => {
+  const { call } = await setup(t);
+  const miss = ip => call('GET', '/api/codes/AAAA', { ip });
+  for (const ip of ['2001:db8::1', '2001:db8::2', '2001:DB8:0:0:1:2:3:4', '2001:db8:0:0::ff', '2001:0db8:0000:0000:9::9']) assert.equal((await miss(ip)).status, 404, ip);
+  for (let i = 0; i < 5; i++) await miss('2001:db8::' + (i + 10));
+  // All one network: the eleventh miss is 429. Another /64 is not held up.
+  assert.equal((await miss('2001:db8::abcd')).status, 429);
+  assert.equal((await miss('2001:db8:0:1::1')).status, 404);
+  assert.equal((await miss('2001:db8:1::1')).status, 404);
 });
 
 test('a network may start ten groups a day', { skip }, async t => {
@@ -588,7 +722,7 @@ test('bodies over 2 KB are 413, with or without a length said; bad JSON is 400',
   for (const [raw, error] of [['{', 'Not JSON'], ['[1]', 'Not an object'], ['null', 'Not an object'], ['"x"', 'Not an object']]) {
     const r = await call('POST', '/api/groups', { raw });
     assert.equal(r.status, 400);
-    assert.deepEqual(r.body, { error });
+    assert.deepEqual(r.body, { error, code: 'bad-request' });
   }
 });
 
@@ -601,7 +735,7 @@ test('wrong methods are 405 and unknown paths 404', { skip }, async t => {
   for (const [method, url] of [['PUT', `/api/groups/${g.id}`], ['GET', `/api/groups/${g.id}/me`], ['GET', `/api/groups/${g.id}/code`], ['DELETE', `/api/groups/${g.id}`], ['GET', `/api/groups/${g.id}/days/${TODAY}`]]) {
     const r = await call(method, url, { auth: g.me });
     assert.equal(r.status, 405, `${method} ${url}`);
-    assert.deepEqual(r.body, { error: 'Not allowed' });
+    assert.deepEqual(r.body, { error: 'Not allowed', code: 'not-allowed' });
   }
   // Without a member, even a wrong method is just "no such group".
   assert.equal((await call('PUT', `/api/groups/${g.id}`)).status, 404);
@@ -626,7 +760,7 @@ test('without its database (the slugle and ladder Workers) the API is 503 and th
   for (const env of [undefined, {}]) {
     const r = await worker.fetch(new Request('https://slugle.example/api/groups', { method: 'POST', body: '{}' }), env);
     assert.equal(r.status, 503);
-    assert.deepEqual(await r.json(), { error: 'Try again' });
+    assert.deepEqual(await r.json(), { error: 'Try again', code: 'try-again' });
   }
   assert.equal((await worker.fetch(new Request('https://slugle.example/now'))).status, 200);
 });
@@ -636,15 +770,15 @@ test('a fault in the database is a 503 that says nothing more', { skip }, async 
   const broken = { prepare() { throw new Error('secret detail Sam'); }, batch() { throw new Error('x'); } };
   const r = await worker.fetch(new Request('https://dailies.teloone.au/api/groups', { method: 'POST', body: JSON.stringify({ name: 'G', me: 'Sam' }) }), { DB: broken });
   assert.equal(r.status, 503);
-  assert.deepEqual(await r.json(), { error: 'Try again' });
+  assert.deepEqual(await r.json(), { error: 'Try again', code: 'try-again' });
 });
 
 // ---------------------------------------------------------------- CORS
 
-test('CORS answers the site, the two apps and this computer, and no one else', { skip }, async t => {
+test('CORS answers the site and the two apps, and no one else: not a computer\'s own test server either', { skip }, async t => {
   const { start, call } = await setup(t);
   const g = await start();
-  for (const origin of ['https://dailies.teloone.au', 'https://appassets.androidplatform.net', 'app://dailies', 'http://localhost:5207', 'http://127.0.0.1:8080', 'http://localhost']) {
+  for (const origin of ['https://dailies.teloone.au', 'https://appassets.androidplatform.net', 'app://dailies']) {
     const pre = await call('OPTIONS', `/api/groups/${g.id}/days/${TODAY}`, { headers: { Origin: origin, 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization, content-type' } });
     assert.equal(pre.status, 204, origin);
     assert.equal(pre.headers.get('Access-Control-Allow-Origin'), origin);
@@ -658,7 +792,7 @@ test('CORS answers the site, the two apps and this computer, and no one else', {
     // Refusals carry it too, so the page can read why.
     assert.equal((await call('GET', '/api/codes/AAAA', { headers: { Origin: origin }, ip: '10.8.8.8' })).headers.get('Access-Control-Allow-Origin'), origin);
   }
-  for (const origin of ['https://evil.example', 'https://dailies.teloone.au.evil.example', 'http://dailies.teloone.au', 'app://other', 'null', 'http://localhost.evil.example']) {
+  for (const origin of ['https://evil.example', 'https://dailies.teloone.au.evil.example', 'http://dailies.teloone.au', 'app://other', 'null', 'http://localhost.evil.example', 'http://localhost:5207', 'http://127.0.0.1:8080', 'http://localhost']) {
     const pre = await call('OPTIONS', '/api/groups', { headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' } });
     assert.equal(pre.status, 403, origin);
     assert.equal(pre.headers.get('Access-Control-Allow-Origin'), null);
@@ -814,7 +948,20 @@ test('the Worker answers a scripted conversation exactly as the stand-in server 
     await say('rename to nothing', 'PATCH', `/groups/${a.id}`, { name: '<>' }, b.me);
     await say('rename me', 'PATCH', `/groups/${a.id}/me`, { name: 'Samuel' }, a.me);
     await say('invite', 'POST', `/groups/${a.id}/code`, undefined, a.me);
+    const c = (await say('a third joins', 'POST', `/codes/${a.code}/join`, { me: 'Ben' })).body;
+    await say('theirs, a day the group does not take', 'PUT', `/groups/${a.id}/days/2020-01-01`, { results: { chess: { g: 1 } } }, c.me);
+    await say('theirs, held back from the others', 'PUT', `/groups/${a.id}/days/${today}`, { results: { overland: GOOD.overland, slugle: { g: 1, w: 1, s: 7, p: 5, h: 1 } } }, c.me);
+    await say('read, held back', 'GET', `/groups/${a.id}?week=${monday}`, undefined, a.me);
+    await say('read, their own whole', 'GET', `/groups/${a.id}?week=${monday}`, undefined, c.me);
     await say('report', 'POST', `/groups/${a.id}/report`, {}, b.me);
+    await say('report a person', 'POST', `/groups/${a.id}/report`, { member: c.me.id }, b.me);
+    await say('report yourself', 'POST', `/groups/${a.id}/report`, { member: b.me.id }, b.me);
+    await say('remove yourself', 'DELETE', `/groups/${a.id}/members/${b.me.id}`, undefined, b.me);
+    await say('remove a person', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, b.me);
+    await say('remove them again', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, b.me);
+    await say('the removed read', 'GET', `/groups/${a.id}?week=${monday}`, undefined, c.me);
+    await say('new code', 'POST', `/groups/${a.id}/code`, { fresh: true }, a.me);
+    await say('the old code after', 'GET', `/codes/${a.code}`);
     await say('wrong method', 'PUT', `/groups/${a.id}`, {}, a.me);
     await say('not JSON', 'POST', '/groups', '{');
     await say('too long', 'POST', '/groups', { name: 'x'.repeat(3000), me: 'Sam' });

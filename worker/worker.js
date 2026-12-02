@@ -132,11 +132,13 @@ const GUESSES = 10;
 const CREATES = 10; // groups started per network a day
 const JOINS = 20; // groups joined per network an hour
 const WRITES = 30; // changes per member a minute (a phone sends a day at most every 15 seconds)
+const RENAMES = 6; // renames of a group an hour, by everyone in it together
 
-// Pages that may call the API from another origin: the Android app's, the iPhone
-// app's and, on this computer, the stand-in server's. Nothing rides on cookies, so
+// Pages that may call the API from another origin: the site's own, the Android app's and
+// the iPhone app's. Nothing else, a computer's own test server included (the stand-in,
+// scripts/groups-mock.mjs, serves the pages itself). Nothing rides on cookies, so
 // credentials are never allowed; an origin not here gets no CORS headers at all.
-const ORIGINS = /^(?:https:\/\/dailies\.teloone\.au|https:\/\/appassets\.androidplatform\.net|app:\/\/dailies|http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)$/;
+const ORIGINS = /^(?:https:\/\/dailies\.teloone\.au|https:\/\/appassets\.androidplatform\.net|app:\/\/dailies)$/;
 function corsFor(origin) {
   if (!origin || !ORIGINS.test(origin)) return { Vary: 'Origin' };
   return {
@@ -224,8 +226,13 @@ function cleanText(s, max) {
 }
 
 // ---- small helpers ----
-class Refusal extends Error { constructor(status, message) { super(message); this.status = status; } }
-const refuse = (status, message) => { throw new Refusal(status, message); };
+// Every refusal says why in words and as a code the pages act on (docs/groups-api.md):
+// a phone forgets a group only on 404 with code 'gone', never on a status alone.
+class Refusal extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
+const refuse = (status, message, code) => { throw new Refusal(status, message, code); };
+const GONE = () => refuse(404, 'No such group', 'gone');
+const TOO_MANY = () => refuse(429, 'Too many tries', 'too-many');
+const NOT_ALLOWED = () => refuse(405, 'Not allowed', 'not-allowed');
 const dateKey = ms => new Date(ms).toISOString().slice(0, 10);
 const addDays = (k, n) => dateKey(Date.parse(k + 'T00:00:00Z') + n * DAY);
 const realDate = k => typeof k === 'string' && DATE.test(k) && !Number.isNaN(Date.parse(k + 'T00:00:00Z')) && dateKey(Date.parse(k + 'T00:00:00Z')) === k;
@@ -251,12 +258,20 @@ function sameHash(a, b) {
   for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
 }
+// An IPv6 address by its network: the first four of its eight groups, written out in
+// full first, so '2001:db8::1' is 2001:db8:0:0 and keeps no part of the host.
+function network64(ip) {
+  const [head, tail] = ip.toLowerCase().split('%')[0].split('::');
+  const a = head ? head.split(':') : [], b = tail === undefined ? [] : tail ? tail.split(':') : [];
+  const groups = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return groups.slice(0, 4).map(g => (parseInt(g, 16) || 0).toString(16)).join(':');
+}
 // Who is asking, without keeping their address: a stub of its hash. An IPv6 address
 // counts by its network, since one phone can hold a great many. NETWORK_SALT, if the
 // Worker has one (a secret, never in this repository), makes the stub unguessable.
 async function network(request, env) {
   let ip = request.headers.get('CF-Connecting-IP') || 'local';
-  if (ip.includes(':')) ip = ip.split(':').slice(0, 4).join(':');
+  if (ip.includes(':')) ip = network64(ip);
   return (await sha256(`dailies ${(env && env.NETWORK_SALT) || ''} ${ip}`)).slice(0, 16);
 }
 // Counts something against a limit in one statement: the count starts again once
@@ -266,13 +281,13 @@ async function limit(db, kind, who, windowMs, max, now) {
     'INSERT INTO counts (kind, who, n, since) VALUES (?, ?, 1, ?) ON CONFLICT(kind, who) DO UPDATE SET ' +
     'n = CASE WHEN counts.since <= ? THEN 1 ELSE counts.n + 1 END, since = CASE WHEN counts.since <= ? THEN excluded.since ELSE counts.since END RETURNING n'
   ).bind(kind, who, now, now - windowMs, now - windowMs).first();
-  if (row && row.n > max) refuse(429, 'Too many tries');
+  if (row && row.n > max) TOO_MANY();
 }
 
 // The body, at most MAX_BODY bytes, as an object ({} when there is none).
 async function readBody(request) {
   const said = Number(request.headers.get('Content-Length'));
-  if (said > MAX_BODY) refuse(413, 'Too long');
+  if (said > MAX_BODY) refuse(413, 'Too long', 'too-long');
   if (!request.body) return {};
   const reader = request.body.getReader(), parts = [];
   let size = 0;
@@ -280,7 +295,7 @@ async function readBody(request) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) { try { await reader.cancel(); } catch {} refuse(413, 'Too long'); }
+    if (size > MAX_BODY) { try { await reader.cancel(); } catch {} refuse(413, 'Too long', 'too-long'); }
     parts.push(value);
   }
   if (!size) return {};
@@ -288,8 +303,8 @@ async function readBody(request) {
   let at = 0;
   for (const p of parts) { all.set(p, at); at += p.byteLength; }
   let body;
-  try { body = JSON.parse(new TextDecoder().decode(all)); } catch { refuse(400, 'Not JSON'); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) refuse(400, 'Not an object');
+  try { body = JSON.parse(new TextDecoder().decode(all)); } catch { refuse(400, 'Not JSON', 'bad-request'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) refuse(400, 'Not an object', 'bad-request');
   return body;
 }
 
@@ -298,24 +313,24 @@ async function groupsApi(request, env, url) {
   const reply = (status, data, extra = {}) =>
     new Response(status === 304 ? null : JSON.stringify(data), { status, headers: { ...API_HEADERS, ...cors, ...extra } });
   if (request.method === 'OPTIONS') {
-    return cors['Access-Control-Allow-Origin'] ? new Response(null, { status: 204, headers: { ...HEADERS, ...cors } }) : reply(403, { error: 'Not allowed' });
+    return cors['Access-Control-Allow-Origin'] ? new Response(null, { status: 204, headers: { ...HEADERS, ...cors } }) : reply(403, { error: 'Not allowed', code: 'not-allowed' });
   }
   try {
-    if (!env || !env.DB) refuse(503, 'Try again');
+    if (!env || !env.DB) refuse(503, 'Try again', 'try-again');
     const body = await readBody(request);
     const [status, data, extra] = await api(request, env, url, body, Date.now());
     return reply(status, data, extra);
   } catch (e) {
-    if (e instanceof Refusal) return reply(e.status, { error: e.message });
+    if (e instanceof Refusal) return reply(e.status, { error: e.message, code: e.code });
     // Nothing about the request is logged: the pages read a 5xx as "can't reach" and try again later.
-    return reply(503, { error: 'Try again' });
+    return reply(503, { error: 'Try again', code: 'try-again' });
   }
 }
 
 // The group a code leads to, or a counted miss. Hits don't count.
 async function findCode(db, raw, who, now) {
   const tries = await db.prepare('SELECT n FROM guesses WHERE who = ? AND since > ?').bind(who, now - HOUR).first();
-  if (tries && tries.n >= GUESSES) refuse(429, 'Too many tries');
+  if (tries && tries.n >= GUESSES) TOO_MANY();
   const code = String(raw).toUpperCase();
   const hit = CODE.test(code)
     ? await db.prepare('SELECT g.id, g.name FROM codes c JOIN groups g ON g.id = c.group_id WHERE c.code = ? AND c.expires > ?').bind(code, now).first()
@@ -326,7 +341,7 @@ async function findCode(db, raw, who, now) {
     'INSERT INTO guesses (who, n, since) VALUES (?, 1, ?) ON CONFLICT(who) DO UPDATE SET ' +
     'n = CASE WHEN guesses.since <= ? THEN 1 ELSE guesses.n + 1 END, since = CASE WHEN guesses.since <= ? THEN excluded.since ELSE guesses.since END'
   ).bind(who, now, now - HOUR, now - HOUR).run();
-  refuse(404, 'No such code');
+  refuse(404, 'No such code', 'no-code');
 }
 
 // A new code for a group, taking over only a code that has run out. Null if eight
@@ -354,7 +369,7 @@ async function whoIs(db, request, groupId) {
     'SELECT m.id, m.name, m.secret_hash, m.since, g.id AS group_id, g.name AS group_name, g.version FROM members m JOIN groups g ON g.id = m.group_id WHERE m.id = ? AND m.group_id = ?'
   ).bind(m[1], groupId).first() : null;
   const hash = m ? await secretHash(m[1], m[2]) : '';
-  if (!sameHash(row ? row.secret_hash : NOBODY, hash) || !row) refuse(404, 'No such group');
+  if (!sameHash(row ? row.secret_hash : NOBODY, hash) || !row) GONE();
   return row;
 }
 
@@ -366,29 +381,52 @@ function dayTaken(day, since, now) {
   return day >= first && day <= last && day >= addDays(since, -1);
 }
 
+// A week of a group, as the member asking may see it. No spoilers: for a day and game the
+// asker has no result of their own for, everyone else's result on it is only its grade
+// (0 lost, 1 solved, 2 clean), with no numbers or picture. Their own always come whole.
 async function readWeek(db, group, week) {
   const members = (await db.prepare('SELECT id, name FROM members WHERE group_id = ? ORDER BY joined_at, rowid').bind(group.group_id).all()).results;
   const rows = (await db.prepare(
     'SELECT r.member_id, r.day, r.game, r.g, r.score FROM results r JOIN members m ON m.id = r.member_id WHERE m.group_id = ? AND r.day >= ? AND r.day <= ?'
   ).bind(group.group_id, week, addDays(week, 6)).all()).results;
   rows.sort((a, b) => GAMES.indexOf(a.game) - GAMES.indexOf(b.game));
+  const played = new Set(rows.filter(r => r.member_id === group.id).map(r => `${r.day} ${r.game}`));
   const days = {};
   for (const r of rows) {
     let score = null;
-    try { score = r.score ? JSON.parse(r.score) : null; } catch {}
+    if (r.member_id === group.id || played.has(`${r.day} ${r.game}`)) try { score = r.score ? JSON.parse(r.score) : null; } catch {}
     ((days[r.day] ||= {})[r.member_id] ||= {})[r.game] = { g: r.g, ...(score || {}) };
   }
   // Ids and names only: never a secret, or anything about a phone.
   return { id: group.group_id, name: group.group_name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name })), days };
 }
 
+// Erases a member: their results, then them. The group's version moves on.
+const erase = (db, memberId, groupId, now) => [
+  db.prepare('DELETE FROM results WHERE member_id = ?').bind(memberId),
+  db.prepare('DELETE FROM members WHERE id = ?').bind(memberId),
+  db.prepare('UPDATE groups SET version = version + 1, active = ? WHERE id = ?').bind(now, groupId),
+];
+
+// A report, of a group or of one person in it: who reported, what, and the names as they
+// stood. One a day from each member about each thing is plenty. Kept in the reports table
+// only. Telling the owner by email is wired in here when the Worker is deployed (see
+// docs/groups-server.md); until then they are read from the table.
+async function noteReport(env, report) {
+  await env.DB.prepare(
+    'INSERT INTO reports (group_id, by_member, at, group_name, names, member_id, member_name) SELECT ?, ?, ?, ?, ?, ?, ? ' +
+    'WHERE NOT EXISTS (SELECT 1 FROM reports WHERE group_id = ? AND by_member = ? AND member_id IS ? AND at > ?)'
+  ).bind(report.group, report.by, report.at, report.groupName, JSON.stringify(report.names), report.member, report.memberName,
+    report.group, report.by, report.member, report.at - DAY).run();
+}
+
 async function api(request, env, url, body, now) {
   const db = env.DB, p = url.pathname.replace(/^\/api/, ''), method = request.method;
   let m;
   if (p === '/groups') {
-    if (method !== 'POST') refuse(405, 'Not allowed');
+    if (method !== 'POST') NOT_ALLOWED();
     const name = cleanText(body.name, GROUP_MAX), me = cleanText(body.me, NAME_MAX);
-    if (!name || !me) refuse(400, 'A name for you and for the group');
+    if (!name || !me) refuse(400, 'A name for you and for the group', 'bad-name');
     await limit(db, 'create', await network(request, env), DAY, CREATES, now);
     const id = randomId(16), memberId = randomId(16), secret = randomId(32), until = now + CODE_DAYS * DAY;
     const first = randomCode();
@@ -400,23 +438,23 @@ async function api(request, env, url, body, now) {
     const code = out[2].meta && out[2].meta.changes ? first : await newCode(db, id, now);
     if (!code) {
       await db.batch([db.prepare('DELETE FROM members WHERE group_id = ?').bind(id), db.prepare('DELETE FROM groups WHERE id = ?').bind(id)]);
-      refuse(503, 'Try again');
+      refuse(503, 'Try again', 'try-again');
     }
-    return [201, { id, name, me: { id: memberId, secret }, code, until }];
+    return [201, { id, name, me: { id: memberId, secret, name: me }, code, until }];
   }
   if ((m = /^\/codes\/([^/]+)$/.exec(p))) {
-    if (method !== 'GET') refuse(405, 'Not allowed');
+    if (method !== 'GET') NOT_ALLOWED();
+    // Enough to say yes to: the group's name and how many are in it. Nothing else.
     const g = await findCode(db, m[1], await network(request, env), now);
-    const n = await memberCount(db, g.id);
-    return [200, { id: g.id, name: g.name, members: n, full: n >= MAX_MEMBERS }];
+    return [200, { name: g.name, members: await memberCount(db, g.id) }];
   }
   if ((m = /^\/codes\/([^/]+)\/join$/.exec(p))) {
-    if (method !== 'POST') refuse(405, 'Not allowed');
+    if (method !== 'POST') NOT_ALLOWED();
     const who = await network(request, env);
     const g = await findCode(db, m[1], who, now);
     const me = cleanText(body.me, NAME_MAX);
-    if (!me) refuse(400, 'A name');
-    if (await memberCount(db, g.id) >= MAX_MEMBERS) refuse(409, 'The group is full');
+    if (!me) refuse(400, 'A name', 'bad-name');
+    if (await memberCount(db, g.id) >= MAX_MEMBERS) refuse(409, 'The group is full', 'full');
     await limit(db, 'join', who, HOUR, JOINS, now);
     const memberId = randomId(16), secret = randomId(32);
     // Counted and added in one statement, so two joining at once can't make 21.
@@ -428,37 +466,39 @@ async function api(request, env, url, body, now) {
       db.prepare('UPDATE groups SET version = version + 1, active = ? WHERE id = ? AND EXISTS (SELECT 1 FROM members WHERE id = ?)').bind(now, g.id, memberId),
     ]);
     if (!(added.meta && added.meta.changes)) {
-      if (!await db.prepare('SELECT 1 AS here FROM groups WHERE id = ?').bind(g.id).first()) refuse(404, 'No such code');
-      refuse(409, 'The group is full');
+      if (!await db.prepare('SELECT 1 AS here FROM groups WHERE id = ?').bind(g.id).first()) refuse(404, 'No such code', 'no-code');
+      refuse(409, 'The group is full', 'full');
     }
-    return [201, { id: g.id, name: g.name, me: { id: memberId, secret } }];
+    return [201, { id: g.id, name: g.name, me: { id: memberId, secret, name: me } }];
   }
 
-  if (!(m = /^\/groups\/([A-Za-z0-9_-]{16})(\/me|\/code|\/report|\/days\/(\d{4}-\d{2}-\d{2}))?$/.exec(p))) refuse(404, 'Not found');
-  const groupId = m[1], what = m[2] || '';
+  if (!(m = /^\/groups\/([A-Za-z0-9_-]{16})(\/me|\/code|\/report|\/members\/([A-Za-z0-9_-]{16})|\/days\/(\d{4}-\d{2}-\d{2}))?$/.exec(p))) refuse(404, 'Not found', 'not-found');
+  const groupId = m[1], what = m[2] || '', other = m[3], day = m[4];
   const member = await whoIs(db, request, groupId);
   // In use: the group is kept another 90 days. Written at most once an hour.
   await db.prepare('UPDATE groups SET active = ? WHERE id = ? AND active < ?').bind(now, groupId, now - HOUR).run();
   if (!what && method === 'GET') {
     const week = url.searchParams.get('week');
-    if (!realDate(week) || new Date(week + 'T00:00:00Z').getUTCDay() !== 1) refuse(400, 'week is a Monday, YYYY-MM-DD');
+    if (!realDate(week) || new Date(week + 'T00:00:00Z').getUTCDay() !== 1) refuse(400, 'week is a Monday, YYYY-MM-DD', 'bad-request');
     const tag = `"${member.version}"`;
     if ((request.headers.get('If-None-Match') || '').replace(/^W\//, '') === tag) return [304, null, { ETag: tag }];
     return [200, await readWeek(db, member, week), { ETag: tag }];
   }
   const known = (!what && method === 'PATCH') || (what === '/me' && (method === 'PATCH' || method === 'DELETE')) ||
-    ((what === '/code' || what === '/report') && method === 'POST') || (m[3] && method === 'PUT');
-  if (!known) refuse(405, 'Not allowed');
+    ((what === '/code' || what === '/report') && method === 'POST') || (other && method === 'DELETE') || (day && method === 'PUT');
+  if (!known) NOT_ALLOWED();
   await limit(db, 'write', member.id, MINUTE, WRITES, now);
   if (!what) {
+    // Anyone in the group may rename it, through the word filter, a few times an hour.
     const name = cleanText(body.name, GROUP_MAX);
-    if (!name) refuse(400, 'A name');
+    if (!name) refuse(400, 'A name', 'bad-name');
+    await limit(db, 'rename', groupId, HOUR, RENAMES, now);
     await db.prepare('UPDATE groups SET name = ?, version = version + 1, active = ? WHERE id = ?').bind(name, now, groupId).run();
     return [200, { name }];
   }
   if (what === '/me' && method === 'PATCH') {
     const name = cleanText(body.name, NAME_MAX);
-    if (!name) refuse(400, 'A name');
+    if (!name) refuse(400, 'A name', 'bad-name');
     await db.batch([
       db.prepare('UPDATE members SET name = ? WHERE id = ?').bind(name, member.id),
       db.prepare('UPDATE groups SET version = version + 1, active = ? WHERE id = ?').bind(now, groupId),
@@ -469,45 +509,58 @@ async function api(request, env, url, body, now) {
     // Leaving erases you: your results and your name. The last one out takes the group with them.
     const empty = 'NOT EXISTS (SELECT 1 FROM members WHERE group_id = ?)';
     await db.batch([
-      db.prepare('DELETE FROM results WHERE member_id = ?').bind(member.id),
-      db.prepare('DELETE FROM members WHERE id = ?').bind(member.id),
+      ...erase(db, member.id, groupId, now),
       db.prepare(`DELETE FROM codes WHERE group_id = ? AND ${empty}`).bind(groupId, groupId),
       db.prepare(`DELETE FROM groups WHERE id = ? AND ${empty}`).bind(groupId, groupId),
-      db.prepare('UPDATE groups SET version = version + 1, active = ? WHERE id = ?').bind(now, groupId),
     ]);
     return [200, { ok: true }];
   }
+  if (other) {
+    // Anyone in the group may remove someone else from it, as in Muster. They are erased as
+    // if they had left, and their phone's next request is told the group is gone.
+    if (other === member.id) refuse(400, 'To leave, leave', 'bad-request');
+    if (!await db.prepare('SELECT 1 AS here FROM members WHERE id = ? AND group_id = ?').bind(other, groupId).first()) refuse(404, 'No such person', 'no-member');
+    await db.batch(erase(db, other, groupId, now));
+    return [200, { ok: true }];
+  }
   if (what === '/code') {
-    const until = now + CODE_DAYS * DAY;
-    const live = await db.prepare('SELECT code FROM codes WHERE group_id = ? AND expires > ? ORDER BY expires DESC').bind(groupId, now).first();
-    if (live) {
-      await db.prepare('UPDATE codes SET expires = ? WHERE code = ? AND group_id = ?').bind(until, live.code, groupId).run();
-      return [200, { code: live.code, until }];
+    // A code lasts a week from when it was made, and is never stretched. A fresh one
+    // (New code) ends the old one at once; otherwise the live one, or a new one if it has ended.
+    if (body.fresh === true) await db.prepare('DELETE FROM codes WHERE group_id = ?').bind(groupId).run();
+    else {
+      const live = await db.prepare('SELECT code, expires FROM codes WHERE group_id = ? AND expires > ? ORDER BY expires DESC').bind(groupId, now).first();
+      if (live) return [200, { code: live.code, until: live.expires }];
     }
     const code = await newCode(db, groupId, now);
-    if (!code) refuse(503, 'Try again');
-    return [200, { code, until }];
+    if (!code) refuse(503, 'Try again', 'try-again');
+    return [200, { code, until: now + CODE_DAYS * DAY }];
   }
   if (what === '/report') {
-    // One report per member per group a day is plenty. A copy of the names as they are, for whoever reads it.
-    const names = (await db.prepare('SELECT name FROM members WHERE group_id = ? ORDER BY joined_at, rowid').bind(groupId).all()).results.map(r => r.name);
-    await db.prepare(
-      'INSERT INTO reports (group_id, by_member, at, group_name, names) SELECT ?, ?, ?, ?, ? ' +
-      'WHERE NOT EXISTS (SELECT 1 FROM reports WHERE group_id = ? AND by_member = ? AND at > ?)'
-    ).bind(groupId, member.id, now, member.group_name, JSON.stringify(names), groupId, member.id, now - DAY).run();
+    // The group, or one person in it ({ member }). A copy of the names as they are, for whoever reads it.
+    const names = (await db.prepare('SELECT id, name FROM members WHERE group_id = ? ORDER BY joined_at, rowid').bind(groupId).all()).results;
+    let target = null;
+    if (body.member !== undefined) {
+      target = names.find(x => x.id === body.member && x.id !== member.id);
+      if (!target) refuse(404, 'No such person', 'no-member');
+    }
+    await noteReport(env, {
+      group: groupId, by: member.id, at: now, groupName: member.group_name, names: names.map(x => x.name),
+      member: target ? target.id : null, memberName: target ? target.name : null,
+    });
     return [202, { ok: true }];
   }
-  // PUT /groups/:id/days/:day { results }: refused whole if any game in it is wrong,
-  // otherwise merged game by game, the first result recorded standing.
-  const day = m[3], sent = body.results;
-  if (!sent || typeof sent !== 'object' || Array.isArray(sent) || !Object.keys(sent).length) refuse(400, 'results: { game: result }');
+  // PUT /groups/:id/days/:day { results }: a day the group doesn't take is 400, and the
+  // phone may count it as sent; a result that fails the check is 422, and the phone keeps
+  // it. Otherwise merged game by game, the first result recorded standing.
+  if (!dayTaken(day, member.since, now)) refuse(400, 'Not a day this group takes', 'bad-day');
+  const sent = body.results;
+  if (!sent || typeof sent !== 'object' || Array.isArray(sent) || !Object.keys(sent).length) refuse(422, 'results: { game: result }', 'bad-result');
   const checked = [];
   for (const [game, r] of Object.entries(sent)) {
     const ok = checkResult(game, r);
-    if (!ok) refuse(400, `Not a result for ${String(game).slice(0, 20)}`);
+    if (!ok) refuse(422, `Not a result for ${String(game).slice(0, 20)}`, 'bad-result');
     checked.push([game, ok]);
   }
-  if (!dayTaken(day, member.since, now)) refuse(400, 'Not a day this group takes');
   const saved = await db.batch(checked.map(([game, { g, ...score }]) => db.prepare(
     'INSERT OR IGNORE INTO results (member_id, day, game, g, score) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM members WHERE id = ?)'
   ).bind(member.id, day, game, g, Object.keys(score).length ? JSON.stringify(score) : null, member.id)));

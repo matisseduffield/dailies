@@ -42,10 +42,19 @@ In a Terminal tab where wrangler is logged in, from `worker/`:
 
 Workers Logs stay off. The Worker logs nothing itself.
 
-Reports are not emailed (no outside services). To read them:
+Reports (of a group, or of one person: who reported, whom, and the names as they stood)
+are kept in the `reports` table by one function, `noteReport(env, report)` in
+`worker/worker.js`. It only stores them for now; telling the owner by email is to be wired
+into that function when the Worker is deployed. Nothing about reports is open to the
+public. To read them:
 `npx.cmd --yes wrangler@4 d1 execute dailies --remote --command "SELECT * FROM reports ORDER BY at DESC"`.
 To delete a group by hand, delete its rows from `results` (by its members' ids),
-`members`, `codes` and `groups`; its members' phones forget it on their next read.
+`members`, `codes` and `groups`; its members' phones forget it on their next read
+(`404` with code `gone`, the only answer a phone forgets a group for).
+
+Deploy the server, and check `/api` answers, before any app build with Groups goes to
+review: a phone only forgets a group on our own JSON `gone`, so a missing `/api` is
+"can't connect", but review against a dead server is still a rejection.
 
 ## What the server keeps about a person (for the privacy policy)
 
@@ -59,8 +68,11 @@ For each group a person is in:
   clean, a few whole numbers that game's own result line is rebuilt from (for
   example Hunch's number of tries; Cluey's time), and a short code a small picture of
   the play is drawn from (no answers, words or anything typed);
-- if they report a group: which member reported it, when, and a copy of the group's
-  name and its members' names at that moment.
+- if they report a group or a person: which member reported it, when, the person
+  reported (if one) and their name then, and a copy of the group's name and its members'
+  names at that moment.
+
+On the phone only, never sent: the people it has hidden, and that the agreement was given.
 
 About a connection, never the address itself: a short scrambled stub of the network
 address, with a count, to limit wrong code guesses, groups started and groups joined.
@@ -74,7 +86,7 @@ and no times of play other than Cluey's own time.
 - A game's result: 35 days after its day, then deleted.
 - A group: until its last member leaves, or 90 days after anyone in it last used it;
   then deleted with everything in it.
-- A join code: 7 days after the last time anyone in the group opened Invite.
+- A join code: 7 days after it was made (New code ends it at once).
 - Network stubs and counts: about a day.
 - Reports: 30 days.
 
@@ -83,8 +95,8 @@ delays it by a day.
 
 ## How a person's data is erased
 
-- **Leave the group** (in the app): their name, member id, secret hash and every result
-  are deleted at once. The others simply lose that row. If they were the last member,
+- **Leave the group**, or **removed** by someone in it: their name, member id, secret
+  hash and every result are deleted at once. The others simply lose that row. If they were the last member,
   the group and its code go too.
 - **Group deleted** (the last member leaves, 90 days unused, or by hand): every member,
   result and code of the group is deleted.
@@ -98,7 +110,10 @@ delays it by a day.
 - 20 members a group; bodies up to 2 KB.
 - Wrong codes: 10 an hour per network, then 429 until the hour is up (hits don't count).
 - Groups started: 10 a day per network. Groups joined: 20 an hour per network.
-- Changes (sending results, renaming, Invite, report, leaving): 30 a minute per member.
+- Changes (sending results, renaming, Invite, report, removing, leaving): 30 a minute per member.
+- Renaming a group: 6 an hour, by everyone in it together. Names go through the word filter.
+- Network stubs: an IPv6 address counts by its /64 (written out in full first), so no
+  part of the host is kept.
 - Results: only for today or yesterday somewhere on Earth by the server's clock, and
   not before the day before the member joined.
 
@@ -107,6 +122,8 @@ so they are kept generous. What a determined person could still do: start ten gr
 day from each address they can use; guess codes ten an hour from each address (a
 botnet could find live codes, which only lets it join a group and see first names and
 results); invent good results within the ranges (the server can only check that they
-are possible); fill a group they joined with fake members up to 20; and make many
+are possible); fill a group they joined with fake members up to 20; remove people from
+a group they joined, as anyone in it may (the others can report them, make a New code
+and carry on; a removed person can join again only with a live code); and make many
 small requests that cost database reads. None of it reaches anyone's secret or
 another group's results.

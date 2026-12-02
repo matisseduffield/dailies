@@ -67,17 +67,18 @@
     reach: {
       fields: { w: WON, n: [0, 5], p: [1, 5] },
       clean: r => r.n <= r.p,
-      rule: 'At par',
+      rule: 'At par or under',
       line: r => (r.w ? `Solved in ${r.n}, par ${r.p}` : 'Gave up'),
       // The sign of each move: + - x /. No numbers.
       pic: (v, r) => /^[-+x/]*$/.test(v) && v.length === r.n,
     },
-    // Its time is shared: it's the game's own result. t is in seconds.
+    // Its time is shared: it's the game's own result. t is in seconds. A clean solve is
+    // the time alone: Clean beside the game's name says the rest.
     cluey: {
       fields: { w: WON, h: [0, 99], t: [0, 359999] },
       clean: r => !r.h,
       rule: 'No check, reveal or wrong finish',
-      line: r => (r.w ? `${clock(r.t)}, ${r.h ? plural(r.h, 'help') : 'clean'}` : 'Gave up'),
+      line: r => (r.w ? (r.h ? `${clock(r.t)}, ${plural(r.h, 'help')}` : clock(r.t)) : 'Gave up'),
       // The grid's shape, a letter a square: # block, . filled unaided, c found by a check, r revealed.
       pic: (v, r) => /^[#.cr]+$/.test(v) && [3, 4, 5, 6, 7, 8, 9].includes(Math.sqrt(v.length)) && (r.h > 0 || !/[cr]/.test(v)),
     },
@@ -166,15 +167,19 @@
     const all = tidyDay(results), by = g => Object.values(all).filter(r => r.g === g).length, none = GAMES.length - Object.keys(all).length;
     return [[by(2), 'clean'], [by(1), 'solved'], [by(0), 'lost'], [none, 'not played']].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(', ');
   }
-  // A person's picture of a game is shown only to someone who has finished that game
-  // today, or to the person themselves: a pattern of guesses can give the puzzle away.
+  // How someone else did on a game is shown in full only to someone who has finished that
+  // game today, or to the person themselves: a line or a pattern of guesses can give the
+  // puzzle away (Overland's best, Slugle's par). Before then it is only its grade. The server
+  // holds the rest back too; this is the same rule on the phone.
   const canSee = (game, mine) => !!(mine && mine[game]);
+  const seen = (game, r, mine, own) => (!r || own || canSee(game, mine) ? r : { g: r.g });
   const full = r => !!r && Object.keys(r).length > 1;
-  // Its line in the game's own words, or plain words for a result with no score.
-  const lineOf = (game, r) => (!r ? 'Not played' : full(r) ? SPEC[game].line(r) : r.g ? 'Solved' : 'Lost');
+  // Its line in the game's own words, or, with no more than a grade, Lost, Solved or Clean.
+  const lineOf = (game, r) => (!r ? 'Not played' : full(r) ? SPEC[game].line(r) : ['Lost', 'Solved', 'Clean'][r.g]);
 
   // From what a game saved for the home screen: its result to share, or null if not
-  // finished. One saved before games gave a grade counts as solved if it wasn't lost.
+  // finished. One saved before games gave a grade goes only if it was lost: a win then
+  // can't say whether it was clean, and the first result sent stands.
   function resultOf(game, saved, lost) {
     if (!saved || saved.started) return null;
     // A picture that doesn't check out is left off; the rest still goes.
@@ -182,7 +187,8 @@
     if (plain) delete plain.v;
     const scored = score && (check(game, { ...score, g: gradeFrom(game, score) }) || check(game, { ...plain, g: gradeFrom(game, plain) }));
     if (scored) return scored;
-    return { g: lost ? 0 : saved.grade === 0 || saved.grade === 1 || saved.grade === 2 ? saved.grade : 1 };
+    if (lost) return { g: 0 };
+    return [0, 1, 2].includes(saved.grade) ? { g: saved.grade } : null;
   }
   // Date.toDateString() ('Thu Dec 03 2026') as a key ('2026-12-03'), or null.
   const MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec';
@@ -230,15 +236,16 @@
   const monday = key => { const [y, m, d] = key.split('-').map(Number); return shift(key, -((new Date(y, m - 1, d).getDay() + 6) % 7)); };
   const weekKeys = key => Array.from({ length: 7 }, (_, i) => shift(monday(key), i));
 
-  const members = board => (board && board.members) || [];
+  // The people in a board, less any this phone has hidden (never yourself).
+  const members = (board, meId, hidden = []) => ((board && board.members) || []).filter(m => m.id === meId || !hidden.includes(m.id));
   const dayOf = (board, key, id) => tidyDay(((board && board.days) || {})[key] && board.days[key][id]);
   // A group's day, ranked: [{ id, name, results, points, played, place, tied, me }].
-  const dayBoard = (board, meId, key) => rank(members(board).map(m => {
+  const dayBoard = (board, meId, key, hidden) => rank(members(board, meId, hidden).map(m => {
     const results = dayOf(board, key, m.id);
     return { id: m.id, name: m.name, results, points: points(results), played: played(results), me: m.id === meId };
   }));
   // The week to date, ranked, with how many days each played.
-  const weekBoard = (board, meId, key) => rank(members(board).map(m => {
+  const weekBoard = (board, meId, key, hidden) => rank(members(board, meId, hidden).map(m => {
     const days = weekKeys(key).filter(k => k <= key).map(k => dayOf(board, k, m.id));
     return { id: m.id, name: m.name, points: days.reduce((n, d) => n + points(d), 0), days: days.filter(d => played(d)).length, me: m.id === meId };
   }));
@@ -260,9 +267,10 @@
   // A code as it's being typed: capitals from the code's letters, four at most.
   const cleanCode = s => String(s || '').toUpperCase().split('').filter(c => LETTERS.includes(c)).join('').slice(0, 4);
   const goodCode = s => typeof s === 'string' && s.length === 4 && cleanCode(s) === s;
-  // A code from a link: /g/CODE, or ?join=CODE once the link has brought someone here.
-  function codeIn(path, search) {
-    const m = /^\/g\/([A-Za-z]{4})\/?$/.exec(path || '') || /[?&]join=([A-Za-z]{4})(?:&|$)/.exec(search || '');
+  // A code from a link. Every edition opens the home page as ?join=CODE: the site sends
+  // /g/CODE on to it, and the apps open it so when the link is opened on the phone.
+  function codeIn(search) {
+    const m = /[?&]join=([A-Za-z]{4})(?:&|$)/.exec(search || '');
     const code = m ? m[1].toUpperCase() : '';
     return goodCode(code) ? code : '';
   }
@@ -291,10 +299,17 @@
   // ---- kept on the phone ----
   // groups.list: [{ id, name, me: { id, secret }, since, code, until, board, sent }]
   // board is the last one seen: { week, members, days, version, at }.
+  // groups.name: the name last used, as the server cleaned it. groups.agreed: the one-time
+  // agreement. groups.hidden: [{ id, name, group }], people this phone has hidden; kept here
+  // and nowhere else.
+  const ls = () => globalThis.localStorage;
   const store = {
-    get(k, fallback) { try { const v = JSON.parse(root.localStorage.getItem(k)); return v == null ? fallback : v; } catch { return fallback; } },
-    set(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    get(k, fallback) { try { const v = JSON.parse(ls().getItem(k)); return v == null ? fallback : v; } catch { return fallback; } },
+    // Whether it was kept.
+    set(k, v) { try { const text = JSON.stringify(v); ls().setItem(k, text); return ls().getItem(k) === text; } catch { return false; } },
   };
+  // Whether this phone can keep a group at all (not in a private window, not full).
+  const canKeep = () => { const k = 'groups.try'; const ok = store.set(k, Date.now()); try { ls().removeItem(k); } catch {} return ok; };
   const tidyGroup = g => g && typeof g.id === 'string' && g.me && typeof g.me.id === 'string' && typeof g.me.secret === 'string';
   const list = () => store.get('groups.list', []).filter(tidyGroup).slice(0, MAX_GROUPS);
   const keep = groups => store.set('groups.list', groups.slice(0, MAX_GROUPS));
@@ -306,11 +321,23 @@
     return group;
   }
   const forget = id => keep(list().filter(g => g.id !== id));
+  const agreed = () => store.get('groups.agreed', false) === true;
+  const agree = () => store.set('groups.agreed', true);
+  const hidden = () => store.get('groups.hidden', []).filter(h => h && typeof h.id === 'string');
+  const hiddenIds = () => hidden().map(h => h.id);
+  const hide = (person, group) => store.set('groups.hidden', [...hidden().filter(h => h.id !== person.id), { id: person.id, name: String(person.name || ''), group }]);
+  const unhide = id => store.set('groups.hidden', hidden().filter(h => h.id !== id));
 
   // ---- the server ----
-  // Each answer is { ok, status, data } or { ok: false, why }: why is net (no
-  // connection), none (no such code), many (too many tries), full, gone (the group,
-  // or you in it, no longer there) or bad (refused as it was sent).
+  // Each answer is { ok, status, data } or { ok: false, why }. why comes from the code in
+  // our server's own JSON refusal, never from a status alone: a challenge page, a proxy or
+  // a server without /api can answer 401, 403 or 404 too, and that is only net (can't
+  // connect). The others: gone (you are not in that group, or it is no more: the one this
+  // phone forgets a group for), none (no such code), many (too many tries), full, day (a
+  // day the group doesn't take), refused (a result that fails the check), name (a name
+  // that can't be used) and nobody (no such person in the group).
+  const WHY = { gone: 'gone', 'no-code': 'none', 'too-many': 'many', full: 'full', 'bad-day': 'day', 'bad-result': 'refused', 'bad-name': 'name', 'no-member': 'nobody' };
+  const STATUS = { gone: 404, none: 404, many: 429, full: 409, day: 400, refused: 422, name: 400, nobody: 404 };
   const WAIT = 8000;
   async function call(method, path, body, group) {
     const headers = { Accept: 'application/json' };
@@ -325,33 +352,46 @@
     if (res.status === 304) return { ok: true, status: 304, data: null };
     let data = null;
     try { data = await res.json(); } catch {}
-    if (res.ok) return { ok: true, status: res.status, data };
-    const why = res.status === 429 ? 'many' : res.status === 409 ? 'full' : res.status === 404 && !group ? 'none' : res.status === 404 || res.status === 403 || res.status === 401 ? 'gone' : res.status >= 500 ? 'net' : 'bad';
+    if (res.ok) return data && typeof data === 'object' ? { ok: true, status: res.status, data } : { ok: false, why: 'net', status: res.status };
+    const said = data && typeof data === 'object' && typeof data.code === 'string' && Object.prototype.hasOwnProperty.call(WHY, data.code) ? WHY[data.code] : '';
+    const why = said && STATUS[said] === res.status ? said : res.status === 429 ? 'many' : 'net';
     return { ok: false, why, status: res.status };
   }
 
   const today = () => keyFor(root.Clock ? root.Clock.now() : new Date());
-  const asGroup = (d, since) => ({ id: d.id, name: d.name, me: d.me, since, code: d.code || '', until: d.until || 0, board: null, sent: {} });
+  const asGroup = (d, since) => ({ id: d.id, name: d.name, me: { id: d.me.id, secret: d.me.secret }, since, code: d.code || '', until: d.until || 0, board: null, sent: {} });
+  // Kept, or undone on the server: a member this phone can't remember is one nobody can use.
+  async function kept(group, d) {
+    put(group);
+    if (find(group.id)) return { ok: true, group };
+    await call('DELETE', `/groups/${d.id}/me`, null, { me: d.me });
+    return { ok: false, why: 'storage' };
+  }
 
-  // Start a group: your name, then the group's.
+  // Start a group: your name, then the group's. Refused before anything is sent if this
+  // phone can't keep it.
   async function start(me, name) {
+    if (!canKeep()) return { ok: false, why: 'storage' };
     const r = await call('POST', '/groups', { name: cleanName(name, GROUP_MAX), me: cleanName(me) });
     if (!r.ok) return r;
-    store.set('groups.name', cleanName(me));
-    return { ok: true, group: put(asGroup(r.data, today())) };
+    store.set('groups.name', r.data.me.name || cleanName(me));
+    return kept(asGroup(r.data, today()), r.data);
   }
-  // The group a code leads to: { id, name, members, full }.
+  // The group a code leads to: { name, members }.
   const look = code => call('GET', `/codes/${encodeURIComponent(code)}`);
   async function join(code, me) {
+    if (!canKeep()) return { ok: false, why: 'storage' };
     const r = await call('POST', `/codes/${encodeURIComponent(code)}/join`, { me: cleanName(me) });
     if (!r.ok) return r;
-    store.set('groups.name', cleanName(me));
+    // Already in it on this phone: the new place is given back, and the one there stays.
     const had = find(r.data.id);
-    return { ok: true, group: put(had ? { ...had, me: r.data.me, name: r.data.name } : asGroup(r.data, today())) };
+    if (had) { await call('DELETE', `/groups/${r.data.id}/me`, null, { me: r.data.me }); return { ok: true, group: had }; }
+    store.set('groups.name', r.data.me.name || cleanName(me));
+    return kept({ ...asGroup(r.data, today()), code }, r.data);
   }
-  // The group's code, given another week.
-  async function code(group) {
-    const r = await call('POST', `/groups/${group.id}/code`, null, group);
+  // The group's code: the live one, or a new one once it has ended. fresh ends the old one now.
+  async function code(group, fresh = false) {
+    const r = await call('POST', `/groups/${group.id}/code`, fresh ? { fresh: true } : null, group);
     if (!r.ok) return r;
     const g = find(group.id);
     if (g) put({ ...g, code: r.data.code, until: r.data.until });
@@ -364,7 +404,7 @@
   }
   async function renameMe(group, name) {
     const r = await call('PATCH', `/groups/${group.id}/me`, { name: cleanName(name) }, group);
-    if (r.ok) { store.set('groups.name', cleanName(name)); const g = find(group.id); if (g) put({ ...g, board: null }); }
+    if (r.ok) { store.set('groups.name', r.data.name); const g = find(group.id); if (g) put({ ...g, board: null }); }
     return r;
   }
   async function leave(group) {
@@ -372,30 +412,54 @@
     if (r.ok || r.why === 'gone') { forget(group.id); return { ok: true }; }
     return r;
   }
-  const report = group => call('POST', `/groups/${group.id}/report`, {}, group);
+  // Someone else out of the group. Their phone is told the group is gone.
+  async function remove(group, memberId) {
+    const r = await call('DELETE', `/groups/${group.id}/members/${memberId}`, null, group);
+    if (r.ok || r.why === 'nobody') { const g = find(group.id); if (g) put({ ...g, board: null }); return { ok: true }; }
+    if (r.why === 'gone') forget(group.id);
+    return r;
+  }
+  // The group, or one person in it.
+  const report = (group, memberId) => call('POST', `/groups/${group.id}/report`, memberId ? { member: memberId } : {}, group);
 
   // Sends each group what this phone has finished that it hasn't been sent, and draws
-  // nothing. byDay is dayResults() of the saved results.
+  // nothing. byDay is dayResults() of the saved results. A game is marked sent only when
+  // the server has it, or says it will never take that day (400, day). One it refuses
+  // (422) is kept and tried again the next time the app starts: the server, or the app,
+  // may have changed by then. The rest of that day's games go on their own meanwhile.
   let sending = null;
+  const refused = new Set();
   function send(byDay, key = today()) {
     if (sending) return sending;
     sending = (async () => {
       for (const g of list()) {
         let group = g;
-        for (const [day, results] of Object.entries(toSend(group, byDay))) {
+        const mark = (day, games) => {
+          const now = find(group.id);
+          if (!now) return;
+          group = put({ ...now, sent: keepSent({ ...now.sent, [day]: [...new Set([...((now.sent || {})[day] || []), ...games])] }, key) });
+        };
+        outer: for (const [day, all] of Object.entries(toSend(group, byDay))) {
+          const results = Object.fromEntries(Object.entries(all).filter(([game]) => !refused.has(`${group.id} ${day} ${game}`)));
+          const games = Object.keys(results);
+          if (!games.length) continue;
           const r = await call('PUT', `/groups/${group.id}/days/${day}`, { results }, group);
-          // Refused as sent (a day out of range, say): counted as sent, so it can't jam the rest.
-          if (r.ok || r.why === 'bad') {
-            const games = [...new Set([...((group.sent || {})[day] || []), ...Object.keys(results)])];
-            group = put({ ...find(group.id), sent: keepSent({ ...group.sent, [day]: games }, key) });
-          }
+          if (r.ok || r.why === 'day') { mark(day, games); continue; }
           if (r.why === 'gone') { forget(group.id); break; }
+          if (r.why !== 'refused') break;
+          // One by one, so a result the server won't take doesn't hold back the others.
+          for (const game of games) {
+            const one = games.length > 1 ? await call('PUT', `/groups/${group.id}/days/${day}`, { results: { [game]: results[game] } }, group) : r;
+            if (one.ok || one.why === 'day') mark(day, [game]);
+            else if (one.why === 'refused') refused.add(`${group.id} ${day} ${game}`);
+            else { if (one.why === 'gone') forget(group.id); break outer; }
+          }
         }
       }
     })().finally(() => { sending = null; });
     return sending;
   }
-  // Reads a group's week and keeps it. Resolves to 'ok', 'net' or 'gone'.
+  // Reads a group's week and keeps it. Resolves to 'ok', 'net', 'many' or 'gone'.
   async function read(id, key = today()) {
     const group = find(id);
     if (!group) return 'gone';
@@ -403,16 +467,16 @@
     const r = await call('GET', `/groups/${group.id}?week=${week}`, null, fresh);
     if (r.ok && r.data) put({ ...find(group.id), name: r.data.name, board: { week, members: r.data.members, days: r.data.days, version: r.data.version, at: Date.now() } });
     if (!r.ok && r.why === 'gone') { forget(group.id); return 'gone'; }
-    return r.ok ? 'ok' : 'net';
+    return r.ok ? 'ok' : r.why === 'many' ? 'many' : 'net';
   }
 
   const Groups = {
     GAMES, SPEC, MAX_GROUPS, MAX_MEMBERS, NAME_MAX, GROUP_MAX, LETTERS,
-    gradeFrom, check, canSee, clock, describe, daySummary, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
+    gradeFrom, check, canSee, seen, clock, describe, daySummary, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
     keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
     ordinal, todayLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
-    list, find, put, forget, myName: () => store.get('groups.name', ''),
-    start, look, join, code, rename, renameMe, leave, report, send, read,
+    list, find, put, forget, canKeep, agreed, agree, hidden, hiddenIds, hide, unhide, myName: () => store.get('groups.name', ''),
+    start, look, join, code, rename, renameMe, leave, remove, report, send, read,
   };
   if (typeof module === 'object' && module.exports) module.exports = Groups;
   else root.Groups = Groups;

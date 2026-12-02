@@ -47,15 +47,18 @@ CREATE TABLE IF NOT EXISTS codes (
 CREATE INDEX IF NOT EXISTS codes_group ON codes (group_id);
 CREATE INDEX IF NOT EXISTS codes_expires ON codes (expires);
 
--- A report of a group, with a copy of its names at the time. Kept 30 days.
+-- A report of a group, or of one person in it, with a copy of the names at the time.
+-- Kept 30 days.
 CREATE TABLE IF NOT EXISTS reports (
   group_id TEXT NOT NULL,
-  by_member TEXT NOT NULL,
+  by_member TEXT NOT NULL,          -- who reported
   at INTEGER NOT NULL,
   group_name TEXT NOT NULL,
-  names TEXT NOT NULL               -- JSON list of the members' names
+  names TEXT NOT NULL,              -- JSON list of the members' names
+  member_id TEXT,                   -- the person reported, or null for the group
+  member_name TEXT                  -- their name as it stood
 );
-CREATE INDEX IF NOT EXISTS reports_group ON reports (group_id, by_member, at);
+CREATE INDEX IF NOT EXISTS reports_group ON reports (group_id, by_member, member_id, at);
 CREATE INDEX IF NOT EXISTS reports_at ON reports (at);
 
 -- Wrong guesses at a code in the last hour, by a stub of the asker's hashed network
