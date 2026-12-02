@@ -213,8 +213,8 @@ function weekOf(group, week, me) {
       (days[k] ||= {})[m.id] = Object.fromEntries(Object.entries(g).map(([game, r]) => [game, m.id === me.id || mine[game] ? r : { g: r.g }]));
     }
   }
-  // Ids and names only: never a secret, or anything about a phone.
-  return { id: group.id, name: group.name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name })), days };
+  // Ids, names and the day each joined: never a secret, or anything about a phone.
+  return { id: group.id, name: group.name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
 }
 // The Worker's day window (today or yesterday somewhere on Earth), read at noon UTC on the
 // stand-in's own day, so a pinned day in the screenshots is the day it takes.

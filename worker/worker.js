@@ -385,7 +385,7 @@ function dayTaken(day, since, now) {
 // asker has no result of their own for, everyone else's result on it is only its grade
 // (0 lost, 1 solved, 2 clean), with no numbers or picture. Their own always come whole.
 async function readWeek(db, group, week) {
-  const members = (await db.prepare('SELECT id, name FROM members WHERE group_id = ? ORDER BY joined_at, rowid').bind(group.group_id).all()).results;
+  const members = (await db.prepare('SELECT id, name, since FROM members WHERE group_id = ? ORDER BY joined_at, rowid').bind(group.group_id).all()).results;
   const rows = (await db.prepare(
     'SELECT r.member_id, r.day, r.game, r.g, r.score FROM results r JOIN members m ON m.id = r.member_id WHERE m.group_id = ? AND r.day >= ? AND r.day <= ?'
   ).bind(group.group_id, week, addDays(week, 6)).all()).results;
@@ -397,8 +397,9 @@ async function readWeek(db, group, week) {
     if (r.member_id === group.id || played.has(`${r.day} ${r.game}`)) try { score = r.score ? JSON.parse(r.score) : null; } catch {}
     ((days[r.day] ||= {})[r.member_id] ||= {})[r.game] = { g: r.g, ...(score || {}) };
   }
-  // Ids and names only: never a secret, or anything about a phone.
-  return { id: group.group_id, name: group.group_name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name })), days };
+  // Ids, names and the day each joined (the Week leaves the days before it blank): never a
+  // secret, or anything about a phone.
+  return { id: group.group_id, name: group.group_name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
 }
 
 // Erases a member: their results, then them. The group's version moves on.

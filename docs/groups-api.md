@@ -117,7 +117,7 @@ All under `https://dailies.teloone.au/api`. JSON in and out. Every refusal is
 | `POST /groups` | `{ name, me }` (group's name, your name) | `201 { id, name, me: { id, secret, name }, code, until }`; `me.name` is your name as the filter left it |
 | `GET /codes/:code` | | `200 { name, members }`: enough to confirm a join, nothing else. Counted guess: see limits |
 | `POST /codes/:code/join` | `{ me }` | `201 { id, name, me: { id, secret, name } }`. `409` full |
-| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
+| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name, since }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
 | `PUT /groups/:id/days/:day` | `{ results: { game: result } }` | `200 { day, games }`: the games now recorded for you that day |
 | `PATCH /groups/:id` | `{ name }` | `200 { name }`. Anyone in the group may rename it; filtered; six renames of a group an hour |
 | `PATCH /groups/:id/me` | `{ name }` | `200 { name }` |

@@ -244,11 +244,22 @@
     const results = dayOf(board, key, m.id);
     return { id: m.id, name: m.name, results, points: points(results), played: played(results), me: m.id === meId };
   }));
-  // The week to date, ranked, with how many days each played.
-  const weekBoard = (board, meId, key, hidden) => rank(members(board, meId, hidden).map(m => {
-    const days = weekKeys(key).filter(k => k <= key).map(k => dayOf(board, k, m.id));
-    return { id: m.id, name: m.name, points: days.reduce((n, d) => n + points(d), 0), days: days.filter(d => played(d)).length, me: m.id === meId };
-  }));
+  // The week to date, ranked, with how many days each played, and each day Monday to Sunday:
+  // { points, played, best } for a day they could play, best if no one in the group scored
+  // more that day (and someone scored); null for a day still to come or before they joined.
+  function weekBoard(board, meId, key, hidden) {
+    const people = members(board, meId, hidden), keys = weekKeys(key);
+    const top = keys.map(k => Math.max(0, ...people.map(m => points(dayOf(board, k, m.id)))));
+    return rank(people.map(m => {
+      const week = keys.map((k, i) => {
+        if (k > key || (m.since && k < m.since)) return null;
+        const d = dayOf(board, k, m.id), n = points(d);
+        return { points: n, played: played(d) > 0, best: n > 0 && n === top[i] };
+      });
+      const days = week.filter(Boolean);
+      return { id: m.id, name: m.name, points: days.reduce((n, d) => n + d.points, 0), days: days.filter(d => d.played).length, week, me: m.id === meId };
+    }));
+  }
   const ordinal = n => {
     const t = n % 100, u = n % 10;
     return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
@@ -259,7 +270,6 @@
     if (me && me.played) return `${me.tied ? 'Joint ' : ''}${ordinal(me.place)} of ${rows.length} today`;
     return rows.some(r => r.played) ? 'Not played yet today' : 'No one has played today';
   }
-  const daysLine = n => (n === 1 ? '1 day played' : `${n} days played`);
 
   // ---- what people type ----
   // One line, no control characters, at most `max` characters.
@@ -474,7 +484,7 @@
     GAMES, SPEC, MAX_GROUPS, MAX_MEMBERS, NAME_MAX, GROUP_MAX, LETTERS,
     gradeFrom, check, canSee, seen, clock, describe, daySummary, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
     keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
-    ordinal, todayLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
+    ordinal, todayLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
     list, find, put, forget, canKeep, agreed, agree, hidden, hiddenIds, hide, unhide, myName: () => store.get('groups.name', ''),
     start, look, join, code, rename, renameMe, leave, remove, report, send, read,
   };

@@ -228,7 +228,7 @@ test('no answer ever carries a secret or a hash', { skip }, async t => {
   const text = JSON.stringify((await week(g.id, you.me)).body);
   for (const m of db.prepare('SELECT secret_hash FROM members').all()) assert.ok(!text.includes(m.secret_hash));
   assert.ok(!text.includes(g.me.secret));
-  assert.deepEqual(Object.keys((await week(g.id, you.me)).body.members[0]).sort(), ['id', 'name']);
+  assert.deepEqual(Object.keys((await week(g.id, you.me)).body.members[0]).sort(), ['id', 'name', 'since']);
 });
 
 // ---------------------------------------------------------------- reading a week
@@ -244,7 +244,7 @@ test('a week reads members, days and the version, with an ETag and 304 when unch
   assert.equal(r.headers.get('ETag'), `"${r.body.version}"`);
   assert.deepEqual(r.body, {
     id: g.id, name: 'Thursday lot', version: 4, week: MONDAY,
-    members: [{ id: g.me.id, name: 'Sam' }, { id: you.me.id, name: 'Mia' }],
+    members: [{ id: g.me.id, name: 'Sam', since: TODAY }, { id: you.me.id, name: 'Mia', since: TODAY }],
     // Sam has no Reach of their own yesterday, so Mia's comes as its grade alone.
     days: { [TODAY]: { [g.me.id]: { hunch: GOOD.hunch, sorted: { g: 1 } } }, [addDays(TODAY, -1)]: { [you.me.id]: { reach: { g: 2 } } } },
   });

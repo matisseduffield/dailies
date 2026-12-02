@@ -311,8 +311,6 @@ test('a group\'s day, and its week from Monday with the days each played', () =>
   const week = G.weekBoard(BOARD, 's', '2026-12-03');
   // The Sunday before is another week.
   assert.deepEqual(week.map(r => [r.name, r.points, r.days]), [['Sam', 6, 3], ['Mia', 3, 2], ['Ben', 1, 1]]);
-  assert.equal(G.daysLine(1), '1 day played');
-  assert.equal(G.daysLine(4), '4 days played');
   assert.deepEqual(G.weekKeys('2026-12-06'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
   assert.equal(G.monday('2026-11-30'), '2026-11-30');
 });
