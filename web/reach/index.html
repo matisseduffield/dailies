@@ -85,7 +85,6 @@
   transition: background .12s, color .12s;
 }
 .give::after { content: ""; position: absolute; inset: -4px 0; }
-.give svg { flex: none; }
 @media (hover: hover) { .give:hover { color: var(--ink); } }
 .give.sure { background: color-mix(in srgb, var(--neg) 13%, transparent); color: var(--neg); font-weight: 600; }
 
@@ -203,7 +202,7 @@
     <div id="play">
       <div class="tools">
         <p class="count" id="count"></p>
-        <button class="give" id="giveUpBtn" type="button"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5V1.8M3 2.2h7.6L8.8 5l1.8 2.8H3"/></svg><span id="giveUpText">Give up</span></button>
+        <button class="give" id="giveUpBtn" type="button"><span id="giveUpText">Give up</span></button>
       </div>
       <div class="pad">
         <button class="aux" id="undoBtn" type="button" aria-label="Undo a move"><svg width="24" height="24" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11"/><path d="M3.5 7.5h7a4.5 4.5 0 0 1 0 9H8"/></svg></button>
