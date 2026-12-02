@@ -140,13 +140,13 @@ All under `https://dailies.teloone.au/api`. JSON in and out. Every refusal is
 | 409 | `full` | the group is full |
 | 413 | `too-long` | (can't connect) |
 | 422 | `bad-result` | a result that fails the check: kept, and tried again the next time the app starts |
-| 429 | `too-many` | try again shortly |
+| 429 | `too-many` | try again in an hour (a code, a join, a group's rename), in a day (starting a group), otherwise shortly |
 | 503 | `try-again` | can't connect |
 
 The phone acts on a refusal only when it is JSON with one of these codes and the status
 that goes with it. Anything else, a 401, 403 or 404 from a challenge page, a proxy or a
 Worker without `/api` among them, is "can't connect", and nothing is forgotten or marked
-sent. Any 429, JSON or not, is "try again shortly".
+sent. Any 429, JSON or not, is "too many", worded by what was being done.
 
 ## Results, idempotently
 

@@ -91,6 +91,23 @@ test('the page says the right thing for each of them', () => {
   assert.match(page, /if \(got === 'gone'\) \{ page\.close\(\); return openGroups\('list'\); \}/);
 });
 
+// The server counts wrong codes and joins over an hour (worker.js GUESSES, JOINS) and groups
+// started over a day (CREATES), so each says its own wait, and nothing that goes through the
+// same count (a group's link is a code lookup) is offered as a way round it.
+test('too many tries says the wait for what was being done', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+  assert.match(page, /many: 'Too many tries\. Try again in an hour\.'/);
+  assert.match(page, /started: 'Too many groups started\. Try again in a day\.'/);
+  assert.match(page, /await G\.start\(gs\.me, gs\.name\);\s+busy\(false\);\s+(?:\/\/[^\n]*\n\s+)?if \(!r\.ok\) return say\(r\.why === 'many' \? 'started' : r\.why\);/);
+  assert.match(page, /naming === 'group' \? 'Too many renames\. Try again in an hour\.' : 'Too many changes\. Try again shortly\.'/);
+  assert.doesNotMatch(page, /Wait an hour|open the group's link/);
+  const worker = fs.readFileSync(path.join(__dirname, '../worker/worker.js'), 'utf8');
+  assert.match(worker, /limit\(db, 'create', await network\(request, env\), DAY, CREATES, now\)/);
+  assert.match(worker, /limit\(db, 'join', who, HOUR, JOINS, now\)/);
+  assert.match(worker, /limit\(db, 'rename', groupId, HOUR, RENAMES, now\)/);
+  assert.match(worker, /FROM guesses WHERE who = \? AND since > \?'\)\.bind\(who, now - HOUR\)/);
+});
+
 // ---------------------------------------------------------------- sending results
 
 const TODAY = '2026-12-03';

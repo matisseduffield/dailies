@@ -1186,7 +1186,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     const g = G.find(shown), v = G.cleanName($('nameInput').value, naming === 'group' ? G.GROUP_MAX : G.NAME_MAX);
     if (!g || !v) return;
     const r = naming === 'group' ? await G.rename(g, v) : await G.renameMe(g, v);
-    if (!r.ok) { $('nameBad').textContent = r.why === 'name' ? "That name can't be used." : r.why === 'many' ? 'Too many changes. Try again shortly.' : "Can't connect. Try again when you're online."; return; }
+    if (!r.ok) { $('nameBad').textContent = r.why === 'name' ? "That name can't be used." : r.why === 'many' ? (naming === 'group' ? 'Too many renames. Try again in an hour.' : 'Too many changes. Try again shortly.') : "Can't connect. Try again when you're online."; return; }
     nameSheet.close();
     drawGroup();
     G.read(shown, todayKey()).then(() => { if (page.open) drawGroup(); });
@@ -1239,7 +1239,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   const TITLES = { list: 'Groups', me: 'Start a group', name: 'Start a group', code: 'Join a group', join: 'Join a group' };
   const BAD = {
     net: "Can't connect. Try again when you're online.", none: 'No group has that code. Codes last a week.',
-    many: "Too many tries. Wait an hour, or open the group's link.", full: 'This group is full.', name: "That name can't be used.",
+    many: 'Too many tries. Try again in an hour.', started: 'Too many groups started. Try again in a day.', full: 'This group is full.', name: "That name can't be used.",
     storage: "This device can't save a group right now.",
   };
   // Once, before a first group: the agreement. Then what was asked for.
@@ -1435,7 +1435,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       busy(true);
       const r = await G.start(gs.me, gs.name);
       busy(false);
-      if (!r.ok) return say(r.why);
+      // The server counts groups started over a day; wrong codes and joins over an hour.
+      if (!r.ok) return say(r.why === 'many' ? 'started' : r.why);
       gsheet.close();
       gs.name = '';
       openGroup(r.group.id);
