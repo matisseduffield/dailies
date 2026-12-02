@@ -235,12 +235,12 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
    A card holds the group's day: its name, where you stand today, then the ten games' icons in
    Home's order, in colour where someone in the group has finished it today and faded where
    nobody has, with how many have under each; then who leads. */
-/* No group yet: a headline in Home's manner, then your own day as a group would show it,
-   from the results on this phone, so it is never made up and changes as you play */
-.sheet-body .gs-head { padding: 22px 6px 0; font-size: clamp(1.9rem, 9vw, 2.4rem); font-weight: 400; line-height: 1.15; letter-spacing: -.02em; }
-.gs-head b { font-weight: 400; color: var(--accent); }
-.gs-you { margin-top: 10px; }
-.sheet-body .gs-adds { padding: 0 6px; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
+/* No group yet: a welcome, as Muster's: the Dailies mark large on a flat tint, a short title and one line, centred */
+.gs-welcome { display: grid; justify-items: center; gap: 10px; margin: auto 0; padding: 24px 12px; text-align: center; }
+.gs-mark { display: grid; place-items: center; width: 148px; height: 148px; margin-bottom: 14px; border-radius: 50%; background: var(--accent-soft); }
+.gs-mark svg { display: block; width: 96px; height: 96px; }
+.sheet-body .gs-title { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
+.sheet-body .gs-line { max-width: 300px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
 .gcard:active { background: var(--key); }
@@ -1294,15 +1294,12 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     if (v === 'list') {
       const parts = [];
       if (!groups.length) {
-        const head = el('p', 'gs-head', 'Play the day ');
-        head.append(el('b', '', 'with friends'));
-        const mine = G.tidyDay(myResults()[todayKey()] || {}), name = G.myName() || 'You', pts = G.points(mine);
-        const you = el('ol', 'board gs-you'), row = el('li', 'brow'), who = el('span', 'who');
-        who.append(el('span', 'nm', name), el('span', 'pts', pts));
-        row.append(who, gameIcons(mine));
-        you.append(row);
-        you.setAttribute('aria-label', `Your day as a group sees it: ${name}, ${pointsWord(pts)}: ${G.daySummary(mine)}`);
-        parts.push(head, you, el('p', 'gs-adds', 'Start a group and your friends’ days sit beside yours.'));
+        // The app's own mark, as the header draws it
+        const hello = el('div', 'gs-welcome'), mark = el('div', 'gs-mark'), logo = document.querySelector('.brand svg').cloneNode(true);
+        logo.setAttribute('width', '96'); logo.setAttribute('height', '96');
+        mark.append(logo);
+        hello.append(mark, el('p', 'gs-title', 'Play with friends'), el('p', 'gs-line', 'See how your friends went on today’s puzzles.'));
+        parts.push(hello);
       }
       else {
         if (listNote) parts.push(el('p', 'gp-note', listNote));
