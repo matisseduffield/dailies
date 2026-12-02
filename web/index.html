@@ -219,21 +219,18 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .menu-row.armed span { color: var(--neg); }
 
 /* Groups: your groups as cards, and the two ways in at the foot, as Muster's welcome has them.
-   A card: the group's name large, where you stand today with your points in the accent, and its
-   people as round initials in the games' own colours, a few of them and a quiet count of the rest. */
+   A card is one of Home's game tiles grown to card size: flat in one of the games' own colours
+   (each group always the same one, from its id), and on it in white the group's name, where you
+   stand today and today's top three with their points. */
 .sheet-body .gs-head { padding: 28px 6px 0; font-size: 1.75rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.gcard { display: grid; gap: 6px; width: 100%; margin: 0; padding: 18px 20px 20px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
-.gcard:active { background: var(--key); }
-@media (hover: hover) { .gcard:hover { background: var(--key); } }
-.gc-name { min-width: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gc-stand { font-size: .9375rem; line-height: 1.35; color: var(--muted); }
-.gc-stand b { margin-right: 6px; font-weight: 600; color: var(--accent); }
-.gc-people { display: flex; align-items: center; margin-top: 8px; padding-left: 3px; }
-.gc-people i { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-left: -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px var(--surface); color: #FFFFFF; font-size: .9375rem; font-style: normal; font-weight: 600; }
-.gc-people i:first-child { margin-left: 0; }
-.gc-people .more { margin-left: 10px; font-size: .875rem; color: var(--muted); }
-.gcard:active .gc-people i { box-shadow: 0 0 0 3px var(--key); }
+.gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 20px 22px 22px; background: var(--c); border: 0; border-radius: 24px; color: #FFFFFF; text-align: left; }
+.gcard:active { filter: brightness(.9); }
+@media (hover: hover) { .gcard:hover { filter: brightness(.94); } }
+.gc-name { min-width: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-stand { font-size: 1rem; font-weight: 500; line-height: 1.35; }
+.gc-top { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .28); font-size: .9375rem; line-height: 1.35; }
+.gc-top b { margin-left: 6px; font-weight: 700; }
 .gs-foot { display: grid; justify-items: center; gap: 2px; margin-top: auto; padding: 16px 0 max(14px, env(safe-area-inset-bottom, 0px)); }
 .gs-foot .btn { width: 100%; }
 .gs-link { min-height: 44px; padding: 0 16px; background: none; border: 0; color: var(--accent); font-size: .9375rem; font-weight: 500; }
@@ -1189,34 +1186,25 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       if (gsheet.open && gs.view === 'list') drawGroups();
     });
   }
-  // The games' own colours, for the people on a group's card: one each, in the order they joined.
-  const FACES = ['#2C53C4', '#C4417B', '#1F7A55', '#E2553C', '#6A4AC9', '#10838D', '#D46D24', '#2E90D6', '#55688F'];
-  const FACES_SHOWN = 5;
-  // A group as a card, the whole of it the way in: its name, where you stand today, its people.
+  // The games' own colours that carry white text at 4.5:1 or better: a group's card is always
+  // the same one of them, from its id, on every phone.
+  const CARD_COLOURS = ['#1F7A55', '#2C53C4', '#C4417B', '#1E2A5E', '#6A4AC9', '#55688F'];
+  const cardColour = id => CARD_COLOURS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CARD_COLOURS.length];
+  // A group as a card, the whole of it the way in: its name, where you stand today, today's top three.
   function groupCard(g) {
-    const b = el('button', 'gcard'), board = boardOf(g), hidden = G.hiddenIds();
+    const b = el('button', 'gcard'), rows = G.dayBoard(boardOf(g), g.me.id, todayKey(), G.hiddenIds());
     b.type = 'button';
     b.dataset.act = 'open:' + g.id;
-    const people = board.members.filter(m => m.id === g.me.id || !hidden.includes(m.id));
-    const rows = G.dayBoard(board, g.me.id, todayKey(), hidden), me = rows.find(r => r.me);
-    const stand = el('span', 'gc-stand'), line = G.todayLine(rows);
-    if (me && me.played) stand.append(el('b', '', pointsWord(me.points)), line[0].toLowerCase() + line.slice(1));
-    else stand.append(line);
-    const faces = el('span', 'gc-people');
-    faces.setAttribute('aria-hidden', 'true');
-    // Each group starts the colours at its own place, so two cards don't look alike.
-    const from = [...g.id].reduce((n, c) => n + c.charCodeAt(0), 0);
-    people.slice(0, FACES_SHOWN).forEach(m => {
-      const face = el('i', '', ([...m.name.trim()][0] || '?').toUpperCase());
-      face.style.setProperty('--c', FACES[(from + board.members.indexOf(m)) % FACES.length]);
-      faces.append(face);
-    });
-    if (people.length > FACES_SHOWN) faces.append(el('span', 'more', `+${people.length - FACES_SHOWN}`));
-    b.append(el('span', 'gc-name', g.name), stand, faces);
+    b.style.setProperty('--c', cardColour(g.id));
+    const line = G.todayLine(rows), top = rows.filter(r => r.played).slice(0, 3);
+    const board = el('span', 'gc-top');
+    if (top.length) for (const r of top) { const one = el('span', '', r.me ? 'You' : r.name); one.append(el('b', '', r.points)); board.append(one); }
+    else board.append('Nobody has played yet today');
+    // With nobody played, the one line says so; else where you stand, then the top three.
+    b.append(el('span', 'gc-name', g.name), ...(top.length ? [el('span', 'gc-stand', line)] : []), board);
     // Said as one sentence
-    const names = people.filter(m => m.id !== g.me.id).map(m => m.name);
-    const who = !names.length ? 'Just you so far' : names.length <= 3 ? `With ${names.join(', ')}` : `With ${names.slice(0, 3).join(', ')} and ${names.length - 3} more`;
-    b.setAttribute('aria-label', `${g.name}. ${me && me.played ? `${pointsWord(me.points)}, ${line}` : line}. ${who}.`);
+    const said = top.length ? `Top today: ${top.map(r => `${r.me ? 'you' : r.name} ${pointsWord(r.points)}`).join(', ')}` : 'Nobody has played yet today';
+    b.setAttribute('aria-label', top.length ? `${g.name}. ${line}. ${said}.` : `${g.name}. ${said}.`);
     return b;
   }
   // Start, and a code: at the foot, or one plain line once there are as many groups as there can be.
