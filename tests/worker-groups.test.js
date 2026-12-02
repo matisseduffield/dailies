@@ -556,7 +556,7 @@ test('a person can be reported: who reported, whom, and their name as it stood a
 });
 
 test('reports are kept by one function, noteReport, and nothing new is open to the public', { skip }, async t => {
-  const source = fs.readFileSync(path.join(__dirname, '../worker/worker.js'), 'utf8').replace(//g, '');
+  const source = fs.readFileSync(path.join(__dirname, '../worker/worker.js'), 'utf8').replace(/\r/g, '');
   assert.equal((source.match(/INSERT INTO reports/g) || []).length, 1);
   assert.match(source, /async function noteReport\(env, report\) \{\n  await env\.DB\.prepare\(\n    'INSERT INTO reports/);
   assert.match(source, /email is wired in here when the Worker is deployed/);

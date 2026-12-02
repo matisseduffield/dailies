@@ -108,7 +108,7 @@ test('a report, after its second tap, is kept on the server and opens an email t
   assert.match(main, /if \(!opened && request\.url\.scheme == "mailto"\) send\(JSONObject\(\)\.put\("type", "noMail"\)\)/);
   assert.match(main, /"copy" -> msg\.optString\("text"\)/);
   // The server still keeps the row
-  assert.match(fs.readFileSync(path.join(ROOT, 'worker/worker.js'), 'utf8').replace(//g, ''), /async function noteReport\(env, report\) \{\n  await env\.DB\.prepare\(\n    'INSERT INTO reports/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'worker/worker.js'), 'utf8').replace(/\r/g, ''), /async function noteReport\(env, report\) \{\n  await env\.DB\.prepare\(\n    'INSERT INTO reports/);
 });
 
 test('Invite shares the link and the code, so someone on the website can type it in the app', () => {
