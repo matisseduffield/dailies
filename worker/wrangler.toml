@@ -15,7 +15,7 @@ routes = [{ pattern = "dailies.teloone.au", custom_domain = true }]
 [[d1_databases]]
 binding = "DB"
 database_name = "dailies"
-database_id = "TO-BE-CREATED"   # from `wrangler d1 create dailies`
+database_id = "773d6130-061a-430f-adf6-c0fbe6ef3901"
 migrations_dir = "migrations"
 
 # Workers Logs stay off, as the privacy policy says: a deploy from this file can't switch them on.

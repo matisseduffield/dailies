@@ -878,7 +878,7 @@ test('wrangler.toml keeps logs off, the workers.dev address on, and only dailies
   assert.match(toml, /\nworkers_dev = true\b/);
   assert.match(toml, /\nroutes = \[\{ pattern = "dailies\.teloone\.au", custom_domain = true \}\]\n/);
   assert.equal((toml.match(/pattern =/g) || []).length, 1);
-  assert.match(toml, /database_id = "TO-BE-CREATED"/);
+  assert.match(toml, /database_id = "[0-9a-f-]{36}"/);
 });
 
 // ---------------------------------------------------------------- housekeeping
