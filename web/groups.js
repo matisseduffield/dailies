@@ -43,6 +43,7 @@
     slugle: {
       fields: { w: [1, 1], s: [1, 99], p: [1, 20], h: [0, 99] },
       clean: r => !r.h && r.s <= r.p,
+      rule: 'At par or under, with no hints',
       line: r => `Solved in ${r.s}, par ${r.p}${r.h ? `, ${plural(r.h, 'hint')}` : ''}`,
       // A letter a step: s, or h for a step a hint gave.
       pic: (v, r) => /^[sh]+$/.test(v) && v.length === r.s && count(v, 'h') <= r.h,
@@ -50,6 +51,7 @@
     hunch: {
       fields: { w: WON, n: [1, 6] },
       clean: r => r.n <= 3,
+      rule: 'Three tries or fewer',
       line: r => (r.w ? `Got it in ${r.n}` : 'Out of tries'),
       // Five marks a try: 2 right place, 1 in the word, 0 not in it.
       pic: (v, r) => /^[012]+$/.test(v) && v.length === r.n * 5 && v.match(/.{5}/g).every((row, i, all) => (row === '22222') === (r.w === 1 && i === all.length - 1)),
@@ -57,6 +59,7 @@
     sorted: {
       fields: { w: WON, m: [0, 4], s: [0, 4], t: [4, 4] },
       clean: r => !r.m,
+      rule: 'No mistakes',
       line: r => (r.w ? (r.m ? plural(r.m, 'mistake') : 'No mistakes') : `${r.s} of ${r.t} sorted`),
       // A letter a try: the group's level 0 to 3 when it was right, x when it wasn't.
       pic: (v, r) => /^[0-3x]+$/.test(v) && v.length === r.s + r.m && count(v, 'x') === r.m && new Set(v.replace(/x/g, '')).size === r.s,
@@ -64,6 +67,7 @@
     reach: {
       fields: { w: WON, n: [0, 5], p: [1, 5] },
       clean: r => r.n <= r.p,
+      rule: 'At par',
       line: r => (r.w ? `Solved in ${r.n}, par ${r.p}` : 'Gave up'),
       // The sign of each move: + - x /. No numbers.
       pic: (v, r) => /^[-+x/]*$/.test(v) && v.length === r.n,
@@ -72,6 +76,7 @@
     cluey: {
       fields: { w: WON, h: [0, 99], t: [0, 359999] },
       clean: r => !r.h,
+      rule: 'No check, reveal or wrong finish',
       line: r => (r.w ? `${clock(r.t)}, ${r.h ? plural(r.h, 'help') : 'clean'}` : 'Gave up'),
       // The grid's shape, a letter a square: # block, . filled unaided, c found by a check, r revealed.
       pic: (v, r) => /^[#.cr]+$/.test(v) && [3, 4, 5, 6, 7, 8, 9].includes(Math.sqrt(v.length)) && (r.h > 0 || !/[cr]/.test(v)),
@@ -79,6 +84,7 @@
     mend: {
       fields: { w: WON, l: [0, 20], a: [1, 40], e: [0, 20], u: WON },
       clean: r => r.l >= r.e,
+      rule: 'In the fewest swaps there are',
       line: r => (r.w ? `${r.l} of ${r.a} swaps left` : r.u ? 'Gave up' : 'Out of swaps'),
       // A digit a swap made: how many letters it put right, 0 to 2.
       pic: (v, r) => /^[012]*$/.test(v) && v.length <= r.a && (!r.w || v.length === r.a - r.l),
@@ -86,6 +92,7 @@
     dated: {
       fields: { w: WON, n: [0, 20], t: [1, 20], l: [0, 3] },
       clean: r => r.l >= 3,
+      rule: 'No life lost',
       line: r => `${r.n} of ${r.t}, ${r.w ? (r.l === 1 ? '1 life left' : `${r.l} lives left`) : 'out of lives'}`,
       // A digit a card, in the order dealt: 1 placed right, 0 wrong (a life).
       pic: (v, r) => /^[01]+$/.test(v) && count(v, '1') === r.n && count(v, '0') === 3 - r.l,
@@ -93,6 +100,7 @@
     overland: {
       fields: { w: WON, n: [1, 40], b: [1, 20] },
       clean: r => r.n <= r.b,
+      rule: 'By a shortest route',
       line: r => (r.w ? `${plural(r.n, 'guess', 'guesses')}, best ${r.b}` : `Lost, best ${r.b}`),
       // A digit a guess: 2 on a shortest route, 1 joined up but off it, 0 never joined.
       pic: (v, r) => /^[012]+$/.test(v) && v.length === r.n,
@@ -100,6 +108,7 @@
     splice: {
       fields: { w: WON, c: [0, 20], u: WON },
       clean: r => r.c <= 1,
+      rule: 'Right at the first check',
       line: r => (r.w ? `Solved with ${plural(r.c, 'check')}` : r.u ? 'Gave up' : 'Out of checks'),
       // A run of links a check, 1 right and 0 not, checks split by |.
       pic: (v, r) => { const rows = v.split('|'); return rows.length === r.c && rows.every(x => /^[01]{2,12}$/.test(x) && x.length === rows[0].length) && (!r.w || /^1+$/.test(rows[rows.length - 1])); },
@@ -107,6 +116,7 @@
     shunt: {
       fields: { w: WON, n: [0, 999], p: [1, 99], u: WON },
       clean: r => r.n <= r.p,
+      rule: 'At par or under',
       line: r => (r.w ? `${plural(r.n, 'move')}, par ${r.p}` : r.u ? 'Gave up' : 'Out of moves'),
       // Nothing to draw but the moves against par: h if it was played in Hard mode.
       pic: v => /^h?$/.test(v),
@@ -131,6 +141,30 @@
     if (!('v' in r)) return out;
     if (typeof r.v !== 'string' || r.v.length > PIC_MAX || !spec.pic(r.v, out)) return null;
     return { ...out, v: r.v };
+  }
+  // A picture said in words, for a screen reader: what it shows, nothing the puzzle hides.
+  const OP_WORDS = { '+': 'plus', '-': 'minus', x: 'times', '/': 'divide' };
+  function describe(game, r) {
+    if (!r || typeof r.v !== 'string') return '';
+    const v = r.v, n = c => count(v, c);
+    switch (game) {
+      case 'slugle': return `${plural(r.s, 'step')}, par ${r.p}${n('h') ? `, ${n('h')} helped by a hint` : ''}`;
+      case 'hunch': return `${plural(r.n, 'try', 'tries')}, ${r.w ? 'the last all right' : 'none all right'}`;
+      case 'sorted': return `${plural(v.length, 'try', 'tries')}: ${r.m ? `${plural(r.m, 'wrong one')}, ` : ''}${plural(r.s, 'group')} found`;
+      case 'reach': return v ? `${plural(v.length, 'move')}: ${[...v].map(c => OP_WORDS[c]).join(', ')}` : '';
+      case 'cluey': { const k = Math.sqrt(v.length), help = [n('c') && `${plural(n('c'), 'square')} found by a check`, n('r') && `${n('r')} revealed`].filter(Boolean); return `A ${k} by ${k} grid, ${help.length ? help.join(', ') : 'all filled unaided'}${r.w ? '' : ', not finished'}`; }
+      case 'mend': return `${plural(v.length, 'swap')} of ${r.a}: ${n('2')} put two letters right, ${n('1')} one, ${n('0')} none`;
+      case 'dated': return `${plural(v.length, 'card')}: ${n('1')} right, ${n('0')} wrong`;
+      case 'overland': return `${plural(v.length, 'guess', 'guesses')}: ${[`${n('2')} on a shortest route`, n('1') && `${n('1')} joined but off it`, n('0') && `${n('0')} never joined`].filter(Boolean).join(', ')}`;
+      case 'splice': { const rows = v.split('|'); return `${plural(rows.length, 'check')}: ${rows.map(x => `${count(x, '1')} of ${x.length}`).join(', then ')} links right`; }
+      case 'shunt': return `${plural(r.n, 'move')} against par ${r.p}${v === 'h' ? ', Hard mode' : ''}`;
+      default: return '';
+    }
+  }
+  // A person's day in one sentence, for a screen reader: how many of each.
+  function daySummary(results) {
+    const all = tidyDay(results), by = g => Object.values(all).filter(r => r.g === g).length, none = GAMES.length - Object.keys(all).length;
+    return [[by(2), 'clean'], [by(1), 'solved'], [by(0), 'lost'], [none, 'not played']].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(', ');
   }
   // A person's picture of a game is shown only to someone who has finished that game
   // today, or to the person themselves: a pattern of guesses can give the puzzle away.
@@ -374,7 +408,7 @@
 
   const Groups = {
     GAMES, SPEC, MAX_GROUPS, MAX_MEMBERS, NAME_MAX, GROUP_MAX, LETTERS,
-    gradeFrom, check, canSee, clock, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
+    gradeFrom, check, canSee, clock, describe, daySummary, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
     keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
     ordinal, todayLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
     list, find, put, forget, myName: () => store.get('groups.name', ''),

@@ -114,10 +114,11 @@ function seed(today) {
     const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
     // The end of a list made to be what ends a game: swap in one that may.
     const endWith = (list, ok) => { if (!ok(list[list.length - 1])) { const i = list.findIndex(ok); if (i >= 0) [list[i], list[list.length - 1]] = [list[list.length - 1], list[i]]; } return list; };
-    const row5 = () => { let s; do { s = Array.from({ length: 5 }, () => pick(0, 2)).join(''); } while (s === '22222'); return s; };
+    // A try that's closer the later it comes: more letters right in place, as real tries go.
+    const row5 = (i, of) => { let s; do { s = Array.from({ length: 5 }, () => { const x = rnd(), near = (i + 1) / (of + 1); return x < near * 0.7 ? 2 : x < near * 0.7 + 0.3 ? 1 : 0; }).join(''); } while (s === '22222'); return s; };
     const r = {
       slugle: () => { const p = pick(4, 6), s = clean ? p : p + pick(1, 3), h = clean ? 0 : pick(0, 1), v = [...'s'.repeat(s)]; if (h) v[pick(0, s - 1)] = 'h'; return { w: 1, s, p, h, v: v.join('') }; },
-      hunch: () => { const n = !won ? 6 : clean ? pick(2, 3) : pick(4, 6), rows = Array.from({ length: n }, row5); if (won) rows[n - 1] = '22222'; return { w: +won, n, v: rows.join('') }; },
+      hunch: () => { const n = !won ? 6 : clean ? pick(2, 3) : pick(4, 6), rows = Array.from({ length: n }, (_, i) => row5(i, n)); if (won) rows[n - 1] = '22222'; return { w: +won, n, v: rows.join('') }; },
       sorted: () => {
         const m = !won ? 4 : clean ? 0 : pick(1, 3), s = won ? 4 : pick(0, 2);
         const v = endWith(shuffle([...shuffle(['0', '1', '2', '3']).slice(0, s), ...'x'.repeat(m)]), c => (won ? c !== 'x' : c === 'x'));
@@ -130,11 +131,12 @@ function seed(today) {
         for (const i of cells.slice(0, Math.min(h, 4))) v[i] = rnd() < 0.6 ? 'c' : 'r';
         return { w: +won, h, t: pick(150, 900), v: v.join('') };
       },
-      mend: () => { const u = !won && rnd() < 0.5 ? 1 : 0, l = !won ? 0 : clean ? 3 : pick(1, 2), used = won ? 24 - l : u ? pick(6, 18) : 24; return { w: +won, l, a: 24, e: 3, u, v: Array.from({ length: used }, () => (rnd() < 0.55 ? 2 : rnd() < 0.7 ? 1 : 0)).join('') }; },
+      mend: () => { const u = !won && rnd() < 0.5 ? 1 : 0, l = !won ? 0 : clean ? 3 : pick(1, 2), used = won ? 24 - l : u ? pick(6, 18) : 24; return { w: +won, l, a: 24, e: 3, u, v: Array.from({ length: used }, () => { const x = rnd(); return x < 0.5 ? 2 : x < 0.92 ? 1 : 0; }).join('') }; },
       dated: () => { const l = !won ? 0 : clean ? 3 : pick(1, 2), n = won ? 7 : pick(3, 6); return { w: +won, n, t: 7, l, v: endWith(shuffle([...'1'.repeat(n), ...'0'.repeat(3 - l)]), c => (won || c === '0')).join('') }; },
       overland: () => { const b = pick(4, 6), n = !won ? b + 3 : clean ? b : b + pick(1, 3); return { w: +won, n, b, v: shuffle([...'2'.repeat(won ? b : pick(1, b - 1))].concat(Array.from({ length: n - (won ? b : 0) }, () => String(pick(0, 1)))).slice(0, n)).join('') }; },
       splice: () => {
-        const c = !won ? 3 : clean ? 1 : pick(2, 3), part = () => { let s; do { s = Array.from({ length: 6 }, () => (rnd() < 0.6 ? 1 : 0)).join(''); } while (s === '111111'); return s; };
+        const c = !won ? 3 : clean ? 1 : pick(2, 3), // A check finds most links right, never none or all (all would have ended the game)
+        part = () => { let s; do { s = Array.from({ length: 6 }, () => (rnd() < 0.62 ? 1 : 0)).join(''); } while (s === '111111' || (s.match(/1/g) || []).length < 2); return s; };
         const rows = Array.from({ length: c }, part); if (won) rows[c - 1] = '111111';
         return { w: +won, c, u: 0, v: rows.join('|') };
       },

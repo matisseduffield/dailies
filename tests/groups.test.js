@@ -189,6 +189,36 @@ test('a picture goes with a result only when it is short and agrees with the sco
   no('overland', { g: 1, w: 1, n: 40, b: 4, v: '1'.repeat(82) });
   no('hunch', { g: 1, v: '22222' });
 });
+test('every game says what clean is in a few plain words, beside the rule that grades it', () => {
+  for (const game of G.GAMES) {
+    const rule = G.SPEC[game].rule;
+    assert.ok(typeof rule === 'string' && rule.length > 3 && rule.length <= 40, game);
+    assert.match(rule, /^[A-Z][a-z ,]+$/, game);
+  }
+  // The sheet is built from those words, in Home's order
+  const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  assert.match(page, /\$\('rulesList'\)\.replaceChildren\(\.\.\.GAMES\.map\(game => \{[\s\S]*?G\.SPEC\[game\.id\]\.rule/);
+  assert.match(page, /<button class="gp-foot" id="rulesBtn"/);
+});
+test('each picture has words for a screen reader that give nothing away', () => {
+  const said = {
+    slugle: [{ w: 1, s: 7, p: 5, h: 1, v: 'sshssss' }, '7 steps, par 5, 1 helped by a hint'],
+    hunch: [{ w: 1, n: 2, v: '0120022222' }, '2 tries, the last all right'],
+    sorted: [{ w: 1, m: 1, s: 4, t: 4, v: '0x123' }, '5 tries: 1 wrong one, 4 groups found'],
+    reach: [{ w: 1, n: 3, p: 3, v: '+x/' }, '3 moves: plus, times, divide'],
+    cluey: [{ w: 1, h: 0, t: 99, v: '....#' + '.....' + '..#..' + '.....' + '#....' }, 'A 5 by 5 grid, all filled unaided'],
+    mend: [{ w: 1, l: 2, a: 24, e: 3, u: 0, v: '2'.repeat(20) + '10' }, '22 swaps of 24: 20 put two letters right, 1 one, 1 none'],
+    dated: [{ w: 1, n: 7, t: 7, l: 2, v: '11101111' }, '8 cards: 7 right, 1 wrong'],
+    overland: [{ w: 1, n: 5, b: 4, v: '22122' }, '5 guesses: 4 on a shortest route, 1 joined but off it'],
+    splice: [{ w: 1, c: 2, u: 0, v: '110101|111111' }, '2 checks: 4 of 6, then 6 of 6 links right'],
+    shunt: [{ w: 1, n: 14, p: 12, u: 0, v: 'h' }, '14 moves against par 12, Hard mode'],
+  };
+  for (const game of G.GAMES) assert.equal(G.describe(game, said[game][0]), said[game][1], game);
+  assert.equal(G.describe('hunch', { g: 1 }), '');
+  // A day's row, in one sentence
+  assert.equal(G.daySummary({ hunch: { g: 2 }, sorted: { g: 2 }, reach: { g: 1 }, mend: { g: 0 } }), '2 clean, 1 solved, 1 lost, 6 not played');
+  assert.equal(G.daySummary({}), '10 not played');
+});
 test('a picture is shown only to someone who has finished that game today', () => {
   assert.equal(G.canSee('hunch', { hunch: { g: 0 } }), true);
   assert.equal(G.canSee('hunch', { hunch: { g: 2, w: 1, n: 2 } }), true);

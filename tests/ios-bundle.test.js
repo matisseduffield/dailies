@@ -142,7 +142,7 @@ test('About has the same card and rows in every edition, and the update row only
     // Every row has the chevron; none has a value at its far end.
     assert.equal((page.match(/class="about-row"[^\n]*<path d="M9 5l7 7-7 7"\/><\/svg><\/(a|button)>/g) || []).length, rows(page).length);
     // Back leaves it, in the apps as in the browser: it is among the pages Back closes, top one first.
-    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[nameSheet, invite, person, page, gsheet, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
+    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, person, page, gsheet, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
   }
   assert.match(web, /<small id="aboutNote" aria-live="polite"><\/small>/);
 });
