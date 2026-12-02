@@ -31,7 +31,7 @@
   // ---- each game's result ----
   // A game's score: whole numbers in the ranges below, every one of them, nothing else.
   // w is 1 if solved. From them: whether it was clean, its line in the game's own
-  // words (as the home screen shows it), and an order for who did best (lower first).
+  // words (as the home screen shows it).
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   const WON = [0, 1];
   const SPEC = {
@@ -39,62 +39,52 @@
       fields: { w: [1, 1], s: [1, 99], p: [1, 20], h: [0, 99] },
       clean: r => !r.h && r.s <= r.p,
       line: r => `Solved in ${r.s}, par ${r.p}${r.h ? `, ${plural(r.h, 'hint')}` : ''}`,
-      order: r => r.s - r.p + r.h,
     },
     hunch: {
       fields: { w: WON, n: [1, 6] },
       clean: r => r.n <= 3,
       line: r => (r.w ? `Got it in ${r.n}` : 'Out of tries'),
-      order: r => r.n,
     },
     sorted: {
       fields: { w: WON, m: [0, 4], s: [0, 4], t: [4, 4] },
       clean: r => !r.m,
       line: r => (r.w ? (r.m ? plural(r.m, 'mistake') : 'No mistakes') : `${r.s} of ${r.t} sorted`),
-      order: r => r.m,
     },
     reach: {
       fields: { w: WON, n: [0, 5], p: [1, 5] },
       clean: r => r.n <= r.p,
       line: r => (r.w ? `Solved in ${r.n}, par ${r.p}` : 'Gave up'),
-      order: r => r.n - r.p,
     },
     // Cluey's own line starts with the time it took, which isn't shared: the helps are its line.
     cluey: {
       fields: { w: WON, h: [0, 99] },
       clean: r => !r.h,
       line: r => (r.w ? (r.h ? plural(r.h, 'help') : 'No help') : 'Gave up'),
-      order: r => r.h,
     },
     mend: {
       fields: { w: WON, l: [0, 20], a: [1, 40], e: [0, 20], u: WON },
       clean: r => r.l >= r.e,
       line: r => (r.w ? `${r.l} of ${r.a} swaps left` : r.u ? 'Gave up' : 'Out of swaps'),
-      order: r => -r.l,
     },
     dated: {
       fields: { w: WON, n: [0, 20], t: [1, 20], l: [0, 3] },
       clean: r => r.l >= 3,
       line: r => `${r.n} of ${r.t}, ${r.w ? (r.l === 1 ? '1 life left' : `${r.l} lives left`) : 'out of lives'}`,
-      order: r => -r.l,
     },
     overland: {
       fields: { w: WON, n: [1, 40], b: [1, 20] },
       clean: r => r.n <= r.b,
       line: r => (r.w ? `${plural(r.n, 'guess', 'guesses')}, best ${r.b}` : `Lost, best ${r.b}`),
-      order: r => r.n - r.b,
     },
     splice: {
       fields: { w: WON, c: [0, 20], u: WON },
       clean: r => r.c <= 1,
       line: r => (r.w ? `Solved with ${plural(r.c, 'check')}` : r.u ? 'Gave up' : 'Out of checks'),
-      order: r => r.c,
     },
     shunt: {
       fields: { w: WON, n: [0, 999], p: [1, 99], u: WON },
       clean: r => r.n <= r.p,
       line: r => (r.w ? `${plural(r.n, 'move')}, par ${r.p}` : r.u ? 'Gave up' : 'Out of moves'),
-      order: r => r.n - r.p,
     },
   };
   const gradeFrom = (game, r) => (!r.w ? 0 : SPEC[game].clean(r) ? 2 : 1);
@@ -183,30 +173,6 @@
     const days = weekKeys(key).filter(k => k <= key).map(k => dayOf(board, k, m.id));
     return { id: m.id, name: m.name, points: days.reduce((n, d) => n + points(d), 0), days: days.filter(d => played(d)).length, me: m.id === meId };
   }));
-  // One game today: who played it, best first (a better grade, then the game's own
-  // order), people level sharing a place; then those who haven't, by name.
-  function gameBoard(board, meId, key, game) {
-    const rows = members(board).map(m => ({ id: m.id, name: m.name, me: m.id === meId, result: dayOf(board, key, m.id)[game] || null }));
-    const rate = r => (full(r) ? SPEC[game].order(r) : 0);
-    const done = rows.filter(r => r.result).sort((a, b) => b.result.g - a.result.g || rate(a.result) - rate(b.result) || a.name.localeCompare(b.name));
-    let place = 0;
-    done.forEach((r, i) => {
-      const p = done[i - 1];
-      if (!p || p.result.g !== r.result.g || rate(p.result) !== rate(r.result)) place = i + 1;
-      r.place = place;
-    });
-    return [...done, ...rows.filter(r => !r.result).sort((a, b) => a.name.localeCompare(b.name)).map(r => ({ ...r, place: 0 }))];
-  }
-  const names = list => (list.length === 1 ? list[0] : list.length === 2 ? `${list[0]} and ${list[1]}` : `${list.length} people`);
-  // Who is ahead on a game, in a few words.
-  function gameLead(rows) {
-    const top = rows.filter(r => r.place === 1);
-    if (!top.length) return 'Not played yet';
-    if (rows.filter(r => r.result).length === 1) return `Only ${top[0].me ? 'you' : top[0].name}`;
-    const who = names(top.map(r => (r.me ? 'you' : r.name)));
-    return `${who[0].toUpperCase()}${who.slice(1)} ${top.length === 1 && !top[0].me ? 'is' : 'are'} ahead`;
-  }
-
   const ordinal = n => {
     const t = n % 100, u = n % 10;
     return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
@@ -217,7 +183,6 @@
     if (me && me.played) return `${me.tied ? 'Joint ' : ''}${ordinal(me.place)} of ${rows.length} today`;
     return rows.some(r => r.played) ? 'Not played yet today' : 'No one has played today';
   }
-  const playedLine = n => `${n} of ${GAMES.length} played`;
   const daysLine = n => (n === 1 ? '1 day played' : `${n} days played`);
 
   // ---- what people type ----
@@ -375,8 +340,8 @@
   const Groups = {
     GAMES, SPEC, MAX_GROUPS, MAX_MEMBERS, NAME_MAX, GROUP_MAX, LETTERS,
     gradeFrom, check, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
-    keyFor, shift, monday, weekKeys, dayBoard, weekBoard, gameBoard, gameLead,
-    ordinal, todayLine, playedLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
+    keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
+    ordinal, todayLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
     list, find, put, forget, myName: () => store.get('groups.name', ''),
     start, look, join, code, rename, renameMe, leave, report, send, read,
   };

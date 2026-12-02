@@ -212,20 +212,8 @@ test('a group\'s day, and its week from Monday with the days each played', () =>
   assert.deepEqual(week.map(r => [r.name, r.points, r.days]), [['Sam', 6, 3], ['Mia', 3, 2], ['Ben', 1, 1]]);
   assert.equal(G.daysLine(1), '1 day played');
   assert.equal(G.daysLine(4), '4 days played');
-  assert.equal(G.playedLine(7), '7 of 10 played');
   assert.deepEqual(G.weekKeys('2026-12-06'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
   assert.equal(G.monday('2026-11-30'), '2026-11-30');
-});
-test('one game: best first by grade then the game\'s own order, those yet to play last', () => {
-  const hunch = G.gameBoard(BOARD, 's', '2026-12-03', 'hunch');
-  assert.deepEqual(hunch.map(r => [r.place, r.name, G.lineOf('hunch', r.result)]), [[1, 'Ben', 'Got it in 4'], [2, 'Mia', 'Got it in 5'], [0, 'Sam', 'Not played']]);
-  assert.equal(G.gameLead(hunch), 'Ben is ahead');
-  assert.equal(G.gameLead(G.gameBoard(BOARD, 's', '2026-12-03', 'sorted')), 'You are ahead');
-  assert.equal(G.gameLead(G.gameBoard(BOARD, 's', '2026-12-03', 'reach')), 'Not played yet');
-  assert.equal(G.gameLead(G.gameBoard(BOARD, 'x', '2026-12-02', 'shunt')), 'Only Sam');
-  const level = { members: BOARD.members, days: { d: { m: { hunch: { g: 1, w: 1, n: 4 } }, b: { hunch: { g: 1, w: 1, n: 4 } } } } };
-  assert.equal(G.gameLead(G.gameBoard(level, 's', 'd', 'hunch')), 'Ben and Mia are ahead');
-  assert.equal(G.gameLead(G.gameBoard(level, 'm', 'd', 'hunch')), 'Ben and you are ahead');
 });
 test('your group\'s line in Groups says where you stand today', () => {
   const ranked = rows => G.rank(rows);
@@ -252,7 +240,7 @@ test('codes are four letters with no vowels, from typing or a link', () => {
   assert.equal(G.goodCode('BAMT'), false);
   assert.equal(G.codeIn('/g/bxmt', ''), 'BXMT');
   assert.equal(G.codeIn('/', '?join=QHRN'), 'QHRN');
-  assert.equal(G.codeIn('/', '?board=b&join=QHRN'), 'QHRN');
+  assert.equal(G.codeIn('/', '?row=2&join=QHRN'), 'QHRN');
   assert.equal(G.codeIn('/g/BAMT', ''), '');
   assert.equal(G.codeIn('/g/BXMTX', ''), '');
   assert.equal(G.inviteLink('BXMT'), 'https://dailies.teloone.au/g/BXMT');

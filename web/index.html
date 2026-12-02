@@ -120,32 +120,46 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .aboutpg .sheet-body .gp-foot { padding: 2px 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: center; }
 .gp-invite { width: 100%; margin-top: 4px; }
 .gp-end { flex: none; height: max(24px, env(safe-area-inset-bottom, 0px)); }
-/* The standings: place, points, then the name with a small line under it, all close together */
+/* The standings: a row a person, best first, each with the ten games' own icons in Home's
+   order. Three ways to set the name and points around the icons (?row=1|2|3). */
 .board { display: flex; flex-direction: column; margin: 0; padding: 6px; list-style: none; background: var(--surface); border-radius: 22px; }
-.brow { position: relative; display: grid; grid-template-columns: 24px 30px minmax(0, 1fr); align-items: center; column-gap: 10px; width: 100%; min-height: 60px; margin: 0; padding: 9px 12px 9px 6px; background: none; border: 0; border-radius: 16px; color: var(--ink); font: inherit; text-align: left; }
-.brow + .brow::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
+.brow { position: relative; display: grid; gap: 10px; width: 100%; margin: 0; padding: 13px 14px 15px; border-radius: 16px; color: var(--ink); text-align: left; }
+.brow + .brow::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
 .brow.me::before, .brow.me + .brow::before { content: none; }
 .brow.me { background: var(--accent-soft); }
+.brow.tap { cursor: pointer; }
 .brow.tap:active { background: var(--key); }
 @media (hover: hover) { .brow.tap:hover { background: var(--key); } }
-.brow .pl { justify-self: center; font-size: 1rem; color: var(--muted); }
-.brow .pts { justify-self: end; font-size: 1.0625rem; font-weight: 600; }
-.brow .who { display: grid; gap: 2px; min-width: 0; }
-.brow .nm { font-size: 1.0625rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brow .sub { font-size: .8125rem; line-height: 1.3; color: var(--muted); }
-/* b: under the name, the ten games' own icons. Faded, not played; grey, lost; a gold line under, clean. */
-.board-b .brow { grid-template-rows: auto auto; row-gap: 9px; padding-bottom: 14px; }
-.icons { grid-column: 2 / -1; display: flex; gap: 6px; }
-.ic { position: relative; display: block; flex: 0 1 24px; min-width: 0; }
+.brow .who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.brow .nm { min-width: 0; font-size: 1.0625rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .pts { flex: none; font-size: 1.0625rem; font-weight: 600; color: var(--accent); }
+.brow .sub { margin-top: -7px; font-size: .8125rem; line-height: 1.3; color: var(--muted); }
+.r2 .sub { margin-top: -4px; }
+/* 1: the name leads, the points close behind it in the accent, the icons under */
+.r1 .nm { font-weight: 500; }
+/* 2: the day's points as one big figure down the left, the name and icons beside it */
+.r2 { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.r2 .big-pts { grid-row: span 2; justify-self: center; font-size: 1.875rem; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
+.r2 .who, .r2 .iw, .r2 .sub { grid-column: 2; }
+/* 3: the icons are the row; the name and points small under them */
+.r3 { gap: 16px; padding-top: 15px; padding-bottom: 12px; }
+.r3 .nm { font-size: .875rem; }
+.r3 .pts { font-size: .875rem; font-weight: 400; color: var(--muted); }
+/* The icons keep a size worth looking at: ten to a line where there's room, else two lines of five.
+   Faded, not played; grey, lost; a gold line under, clean. */
+.iw { container-type: inline-size; min-width: 0; }
+.icons { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 13px 6px; }
+@container (max-width: 259px) { .icons { grid-template-columns: repeat(5, minmax(0, 34px)); gap: 14px 10px; } }
+.ic { position: relative; display: block; }
 .ic svg { display: block; width: 100%; height: auto; }
-.ic.none { opacity: .22; filter: grayscale(1); }
-.ic.lost { opacity: .6; filter: grayscale(1); }
+.ic.none { opacity: .2; filter: grayscale(1); }
+.ic.lost { opacity: .62; filter: grayscale(1); }
 .ic.clean::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--clean); }
-/* c: the ten games, each with who is ahead on it */
-.gp-games .about-row > span { flex: 1; }
-.gp-games .gi { flex: none; display: block; width: 32px; height: 32px; }
-.gp-games .about-row { justify-content: flex-start; gap: 14px; }
-/* One person's day, or one game's results: a row each, in the game's own words */
+/* Head 2: Today and Week as two plain words under the title, the one shown in ink */
+.head-2 .gp-tabs { gap: 18px; margin: -6px 0 -2px; padding: 0 6px; background: none; }
+.head-2 .gp-tabs .tab { min-height: 40px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-size: 1.0625rem; font-weight: 500; color: var(--faint); }
+.head-2 .gp-tabs .tab[aria-selected="true"] { color: var(--ink); }
+/* One person's day: a row a game, in the game's own words */
 .dlist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .drow { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 58px; padding: 8px 0; }
 .drow + .drow::before { content: ""; position: absolute; top: 0; left: 44px; right: 0; height: 1px; background: var(--line); }
@@ -316,7 +330,6 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     </div>
     <p class="gp-note" id="groupNote" role="status" hidden></p>
     <ol class="board" id="groupList"></ol>
-    <nav class="about-links gp-games" id="groupGames" aria-label="Today’s games" hidden></nav>
     <p class="gp-foot">A point for each puzzle solved, two for a clean solve.</p>
     <button class="btn btn-secondary gp-invite" id="inviteBtn" type="button">Invite</button>
     <div class="gp-end"></div>
@@ -349,7 +362,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </form>
 </dialog>
 
-<!-- One person's day, or one game's results -->
+<!-- One person's day -->
 <dialog class="sheet" id="detailSheet" aria-labelledby="detailTitle">
   <div class="sheet-head">
     <h2 id="detailTitle" tabindex="-1" autofocus></h2>
@@ -687,9 +700,10 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   // Reached from More only: Home never draws or fetches anything about groups. It only
   // sends this phone's finished games, quietly, when the page is shown.
   const G = window.Groups;
-  // How a group's day is shown: a, names and points with each person's day on a tap;
-  // b, each person's row of game icons; c, by game. ?board=b or ?board=c to compare.
-  const BOARD = (/[?&]board=([abc])\b/.exec(location.search) || [])[1] || 'a';
+  // A person's row on a group's page, three ways: 1, the name leads; 2, the points as a big
+  // figure; 3, the icons first. ?row=2 or ?row=3 to compare. ?head=2: Today and Week as plain words.
+  const ROW = (/[?&]row=([123])\b/.exec(location.search) || [])[1] || '1';
+  const HEAD = (/[?&]head=([12])\b/.exec(location.search) || [])[1] || '1';
   const CHEVRON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   const page = $('groupPage'), gsheet = $('groupsSheet'), invite = $('inviteSheet'), nameSheet = $('nameSheet'), detail = $('detailSheet');
   const todayKey = () => G.keyFor(Clock.now());
@@ -697,6 +711,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   const people = n => (n === 1 ? '1 person' : `${n} people`);
   const iconOf = g => `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${g.icon}</svg>`;
   const pointsWord = n => (n === 1 ? '1 point' : `${n} points`);
+  page.classList.toggle('head-2', HEAD === '2');
 
   let sent = 0;
   function sendResults() {
@@ -735,13 +750,38 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       drawGroup();
     });
   }
-  // A row of the standings: place, points, then the name with a small line under it.
-  function standingRow(r, sub) {
-    const row = el('li', r.me ? 'brow me' : 'brow');
+  // A person's row: the ten games' icons, with their name and points set one of three ways
+  // (ROW). The week has "4 days played" where the icons go. A tap on a day's row opens it.
+  function personRow(r, today) {
+    const row = el('li', `brow r${ROW}${r.me ? ' me' : ''}`);
     const who = el('span', 'who');
-    who.append(el('span', 'nm', r.name), el('span', 'sub', sub));
-    who.append(el('span', 'sr', `${r.me ? ', you' : ''}, ${pointsWord(r.points)}`));
-    row.append(el('span', 'pl', r.place), el('span', 'pts', r.points), who);
+    who.append(el('span', 'nm', r.name));
+    if (ROW !== '2') who.append(el('span', 'pts', r.points));
+    let body;
+    if (today) {
+      body = el('span', 'iw');
+      const icons = el('span', 'icons');
+      icons.setAttribute('aria-hidden', 'true');
+      for (const game of GAMES) {
+        const res = r.results[game.id], ic = el('span', `ic ${!res ? 'none' : res.g === 0 ? 'lost' : res.g === 2 ? 'clean' : ''}`);
+        ic.innerHTML = iconOf(game);
+        icons.append(ic);
+      }
+      body.append(icons);
+    } else body = el('span', 'sub', G.daysLine(r.days));
+    if (ROW === '2') row.append(el('span', 'big-pts', r.points), who, body);
+    else if (ROW === '3' && today) row.append(body, who);
+    else row.append(who, body);
+    // Said, as the order and the pictures can't be
+    const said = `${G.ordinal(r.place)}${r.tied ? ', level' : ''}${r.me ? ', you' : ''}, ${pointsWord(r.points)}`;
+    row.append(el('span', 'sr', today ? `, ${said}. ${GAMES.map(game => `${game.name} ${G.lineOf(game.id, r.results[game.id])}`).join(', ')}` : `, ${said}`));
+    if (today) {
+      row.classList.add('tap');
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.addEventListener('click', () => openPerson(r));
+      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPerson(r); } });
+    }
     return row;
   }
   function drawGroup() {
@@ -753,55 +793,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('tabWeek').setAttribute('aria-selected', !today);
     $('groupNote').textContent = note;
     $('groupNote').hidden = !note;
-    const list = $('groupList');
-    list.className = `board board-${today ? BOARD : 'week'}`;
-    $('groupGames').hidden = !(today && BOARD === 'c');
-    if (!today) {
-      list.replaceChildren(...G.weekBoard(b, g.me.id, key).map(r => standingRow(r, G.daysLine(r.days))));
-      return;
-    }
-    const rows = G.dayBoard(b, g.me.id, key);
-    list.replaceChildren(...rows.map(r => {
-      if (BOARD === 'a') {
-        // A tap opens their day
-        const row = standingRow(r, G.playedLine(r.played));
-        row.classList.add('tap');
-        row.tabIndex = 0;
-        row.setAttribute('role', 'button');
-        row.addEventListener('click', () => openPerson(r));
-        row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPerson(r); } });
-        return row;
-      }
-      if (BOARD === 'b') {
-        const row = standingRow(r, G.playedLine(r.played));
-        row.querySelector('.sub').remove();
-        const icons = el('span', 'icons');
-        icons.setAttribute('aria-hidden', 'true');
-        for (const game of GAMES) {
-          const res = r.results[game.id], ic = el('span', `ic ${!res ? 'none' : res.g === 0 ? 'lost' : res.g === 2 ? 'clean' : ''}`);
-          ic.innerHTML = iconOf(game);
-          icons.append(ic);
-        }
-        row.querySelector('.sr').textContent += '. ' + GAMES.map(game => `${game.name} ${G.lineOf(game.id, r.results[game.id])}`).join(', ');
-        row.append(icons);
-        return row;
-      }
-      return standingRow(r, G.playedLine(r.played));
-    }));
-    if (BOARD === 'c') {
-      const box = $('groupGames');
-      box.replaceChildren(...GAMES.map(game => {
-        const b2 = el('button', 'about-row');
-        b2.type = 'button';
-        b2.insertAdjacentHTML('beforeend', iconOf(game).replace('<svg ', '<svg class="gi" '));
-        const words = el('span', '', game.name);
-        words.append(el('small', '', G.gameLead(G.gameBoard(b, g.me.id, key, game.id))));
-        b2.append(words);
-        b2.insertAdjacentHTML('beforeend', CHEVRON);
-        b2.addEventListener('click', () => openGame(game));
-        return b2;
-      }));
-    }
+    const rows = today ? G.dayBoard(b, g.me.id, key) : G.weekBoard(b, g.me.id, key);
+    $('groupList').replaceChildren(...rows.map(r => personRow(r, today)));
   }
   for (const [id, which] of [['tabToday', 'today'], ['tabWeek', 'week']]) $(id).addEventListener('click', () => { tab = which; drawGroup(); });
 
@@ -824,19 +817,13 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     detail.showModal();
     tellBack();
   }
-  // a: one person's day, the ten games in Home's order
+  // One person's day, the ten games in Home's order
   function openPerson(r) {
     openDetail(r.me ? `${r.name} (you)` : r.name, `${pointsWord(r.points)} today`, GAMES.map(game => {
       const pic = el('span');
       pic.innerHTML = iconOf(game);
       return detailRow(pic.firstChild, game.name, r.results[game.id] || null, game.id, false);
     }));
-  }
-  // c: one game, everyone's result on it, best first
-  function openGame(game) {
-    const g = G.find(shown), rows = G.gameBoard(boardOf(g), g.me.id, todayKey(), game.id);
-    const done = rows.filter(r => r.result).length;
-    openDetail(game.name, `${done} of ${rows.length} played`, rows.map(r => detailRow(el('span', 'pl', r.place || ''), r.name, r.result, game.id, r.me)));
   }
   detail.addEventListener('click', e => { if (e.target === detail || e.target.closest('[data-close]')) detail.close(); });
   detail.addEventListener('close', tellBack);
