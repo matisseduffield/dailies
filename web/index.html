@@ -219,18 +219,25 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .menu-row.armed span { color: var(--neg); }
 
 /* Groups: your groups as cards, and the two ways in at the foot, as Muster's welcome has them.
-   A card is one of Home's game tiles grown to card size: flat in one of the games' own colours
-   (each group always the same one, from its id), and on it in white the group's name, where you
-   stand today and today's top three with their points. */
+   A card holds the group's day: its name, where you stand today, then the ten games' icons in
+   Home's order, in colour where someone in the group has finished it today and faded where
+   nobody has, with how many have under each; then who leads. */
 .sheet-body .gs-head { padding: 28px 6px 0; font-size: 1.75rem; font-weight: 500; line-height: 1.3; letter-spacing: -.015em; }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 20px 22px 22px; background: var(--c); border: 0; border-radius: 24px; color: #FFFFFF; text-align: left; }
-.gcard:active { filter: brightness(.9); }
-@media (hover: hover) { .gcard:hover { filter: brightness(.94); } }
-.gc-name { min-width: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gc-stand { font-size: 1rem; font-weight: 500; line-height: 1.35; }
-.gc-top { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .28); font-size: .9375rem; line-height: 1.35; }
-.gc-top b { margin-left: 6px; font-weight: 700; }
+.gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
+.gcard:active { background: var(--key); }
+@media (hover: hover) { .gcard:hover { background: var(--key); } }
+.gc-name { min-width: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-stand { font-size: .9375rem; line-height: 1.35; color: var(--muted); }
+.gc-stand b { margin-right: 6px; font-weight: 600; color: var(--accent); }
+.gc-games { container-type: inline-size; min-width: 0; margin-top: 10px; }
+.gc-games > span { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); justify-content: space-between; gap: 8px 4px; }
+@container (max-width: 259px) { .gc-games > span { grid-template-columns: repeat(5, minmax(0, 34px)); justify-content: start; gap: 8px 14px; } }
+.gcg { display: grid; justify-items: center; gap: 3px; }
+.gcg svg { display: block; width: 100%; height: auto; }
+.gcg.none svg { opacity: .2; filter: grayscale(1); }
+.gcg small { min-height: 1.2em; font-size: .75rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.gc-lead { margin-top: 8px; font-size: .9375rem; line-height: 1.35; }
 .gs-foot { display: grid; justify-items: center; gap: 2px; margin-top: auto; padding: 16px 0 max(14px, env(safe-area-inset-bottom, 0px)); }
 .gs-foot .btn { width: 100%; }
 .gs-link { min-height: 44px; padding: 0 16px; background: none; border: 0; color: var(--accent); font-size: .9375rem; font-weight: 500; }
@@ -1186,25 +1193,33 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       if (gsheet.open && gs.view === 'list') drawGroups();
     });
   }
-  // The games' own colours that carry white text at 4.5:1 or better: a group's card is always
-  // the same one of them, from its id, on every phone.
-  const CARD_COLOURS = ['#1F7A55', '#2C53C4', '#C4417B', '#1E2A5E', '#6A4AC9', '#55688F'];
-  const cardColour = id => CARD_COLOURS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CARD_COLOURS.length];
-  // A group as a card, the whole of it the way in: its name, where you stand today, today's top three.
+  // A group as a card, the whole of it the way in: its name, where you stand today, what the
+  // group has played today (from the board already read, counted here), and who leads.
   function groupCard(g) {
     const b = el('button', 'gcard'), rows = G.dayBoard(boardOf(g), g.me.id, todayKey(), G.hiddenIds());
     b.type = 'button';
     b.dataset.act = 'open:' + g.id;
-    b.style.setProperty('--c', cardColour(g.id));
-    const line = G.todayLine(rows), top = rows.filter(r => r.played).slice(0, 3);
-    const board = el('span', 'gc-top');
-    if (top.length) for (const r of top) { const one = el('span', '', r.me ? 'You' : r.name); one.append(el('b', '', r.points)); board.append(one); }
-    else board.append('Nobody has played yet today');
-    // With nobody played, the one line says so; else where you stand, then the top three.
-    b.append(el('span', 'gc-name', g.name), ...(top.length ? [el('span', 'gc-stand', line)] : []), board);
+    const me = rows.find(r => r.me), line = G.todayLine(rows), anyone = rows.some(r => r.played);
+    const stand = el('span', 'gc-stand');
+    if (me && me.played) stand.append(el('b', '', pointsWord(me.points)), line[0].toLowerCase() + line.slice(1));
+    else stand.append(line);
+    const games = el('span', 'gc-games'), grid = el('span');
+    games.setAttribute('aria-hidden', 'true');
+    const counts = GAMES.map(game => rows.filter(r => r.results[game.id]).length);
+    GAMES.forEach((game, i) => {
+      const one = el('span', counts[i] ? 'gcg' : 'gcg none');
+      one.innerHTML = iconOf(game);
+      one.append(el('small', '', counts[i] ? counts[i] : ''));
+      grid.append(one);
+    });
+    games.append(grid);
+    const best = anyone ? rows.filter(r => r.points === rows[0].points && r.played) : [];
+    const leaders = best.map(r => (r.me ? 'You' : r.name));
+    const lead = !anyone ? 'Nobody has played yet today' : `${leaders.length > 2 ? `${leaders.slice(0, 2).join(', ')} and ${leaders.length - 2} more` : leaders.join(' and ')} ${leaders.length > 1 || best[0].me ? 'lead' : 'leads'} on ${rows[0].points}`;
+    b.append(el('span', 'gc-name', g.name), ...(anyone ? [stand] : []), games, el('span', 'gc-lead', lead));
     // Said as one sentence
-    const said = top.length ? `Top today: ${top.map(r => `${r.me ? 'you' : r.name} ${pointsWord(r.points)}`).join(', ')}` : 'Nobody has played yet today';
-    b.setAttribute('aria-label', top.length ? `${g.name}. ${line}. ${said}.` : `${g.name}. ${said}.`);
+    const played = GAMES.filter((game, i) => counts[i]).length;
+    b.setAttribute('aria-label', anyone ? `${g.name}. ${me && me.played ? `${pointsWord(me.points)}, ${line}` : line}. ${played} of ${GAMES.length} games played in the group today. ${lead}.` : `${g.name}. ${lead}.`);
     return b;
   }
   // Start, and a code: at the foot, or one plain line once there are as many groups as there can be.
