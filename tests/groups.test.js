@@ -202,7 +202,11 @@ test('every game says what clean is in a few plain words, beside the rule that g
   // The sheet is built from those words, in Home's order
   const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   assert.match(page, /\$\('rulesList'\)\.replaceChildren\(\.\.\.GAMES\.map\(game => \{[\s\S]*?G\.SPEC\[game\.id\]\.rule/);
-  assert.match(page, /<button class="gp-foot" id="rulesBtn"/);
+  // Reached from the group's menu, first in it; the rule is said once, at the sheet's top
+  assert.match(page, /<div class="menu" id="groupMenu" role="menu" hidden>\s*<button class="menu-row" id="rulesRow"[^\n]*<span>How scoring works<\/span><\/button>/);
+  assert.match(page, /\$\('rulesRow'\)\.addEventListener\('click'/);
+  assert.equal((page.match(/A point for each puzzle solved, two for a clean solve\./g) || []).length, 1);
+  assert.doesNotMatch(page, /gp-foot|rulesBtn/);
 });
 test('each picture has words for a screen reader that give nothing away', () => {
   const said = {
