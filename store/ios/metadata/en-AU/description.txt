@@ -15,6 +15,9 @@ Most of the games get harder through the week. Eight have a Practice mode for wh
 
 Each game keeps your streak and stats. The home screen shows which of today's games you've played and how the last seven days went. Share a single result, or all of today's in one message.
 
-The puzzles are inside the app, so you can play without a connection. If you like, Dailies can remind you at 6 pm on days you haven't started a game.
+Groups
+Start a group, or join one with its four-letter code. You choose the name the group sees. Each friend's day shows as the ten game icons: a point for each puzzle solved, two for a clean solve. Once you've played a game yourself, you can see a small picture of how theirs went. The Week tab adds up Monday to Sunday. You can hide or report someone, or leave, which erases your name and results from the group. The group's keeper, whoever has been in it longest, can remove someone.
+
+The games are inside the app and play without a connection. Groups needs one. If you like, Dailies can remind you at 6 pm on days you haven't started a game.
 
 No ads, no accounts and nothing to buy.

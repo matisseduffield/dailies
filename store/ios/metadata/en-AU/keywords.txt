@@ -1,1 +1,1 @@
-crossword,anagram,logic,brain,trivia,geography,history,timeline,sliding,streak,teaser,ladder,maths
+crossword,anagram,logic,brain,trivia,geography,history,timeline,sliding,streak,friends,ladder,maths
