@@ -32,6 +32,16 @@ enum App {
         guard let shell = Shell.current, !shell.onAppPage else { return }
         shell.show(config.start)
     }
+
+    /// A group's invite link, https://dailies.teloone.au/g/<code>: the hub opens as
+    /// /index.html?join=<code>, which offers to join (web/index.html reads it), as the
+    /// website does for someone without the app. Any other link opens the app as it is.
+    static func opened(link: URL) {
+        guard link.scheme == "https", link.host == "dailies.teloone.au",
+              link.path.range(of: "^/g/[A-Za-z]{4}/?$", options: .regularExpression) != nil else { return }
+        let code = link.path.split(separator: "/")[1].uppercased()
+        Shell.current?.show(config.start + "?join=" + code)
+    }
 }
 
 /// What every page gets before its own scripts run.

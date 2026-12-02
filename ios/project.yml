@@ -38,6 +38,13 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+    # Invite links opening the app: dailies.teloone.au names this app for /g/* in
+    # /.well-known/apple-app-site-association (see worker/worker.js).
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:dailies.teloone.au
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.matisseduffield.ladder

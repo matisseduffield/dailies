@@ -43,6 +43,9 @@ class MainActivity : ComponentActivity() {
         const val APP_HOST = WebViewAssetLoader.DEFAULT_DOMAIN
         const val APP_ORIGIN = "https://$APP_HOST"
         const val START_URL = "$APP_ORIGIN/assets/index.html"
+        // A group's invite link: https://dailies.teloone.au/g/<code>.
+        const val SITE_HOST = "dailies.teloone.au"
+        val JOIN_LINK = Regex("^/g/([A-Za-z]{4})/?$")
         const val BRIDGE_NAME = "ladderApp"
         const val CLOCK_NAME = "ladderClock"
         const val CLOCK_INTERVAL_MS = 15 * 60 * 1000L
@@ -112,10 +115,10 @@ class MainActivity : ComponentActivity() {
                     pageWantsBack = false
                 }
 
-                // The hub is the bottom of the stack, however it was reached,
-                // so Back there leaves the app.
+                // The hub is the bottom of the stack, however it was reached
+                // (an invite link opens it as ?join=<code>), so Back there leaves the app.
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (url == START_URL) view.clearHistory()
+                    if (url.substringBefore('?') == START_URL) view.clearHistory()
                     updateBack()
                 }
 
@@ -174,7 +177,11 @@ class MainActivity : ComponentActivity() {
         // A theme or font change, or Android ending the app in the background,
         // rebuilds the screen: carry on with the page that was open. It loads
         // afresh, so it reads the clock, says hello and takes the new colours.
-        if (savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(START_URL)
+        // An invite link that opened the app opens the hub, which offers to join;
+        // the link was taken then, so a rebuild doesn't take it again.
+        val linked = if (savedInstanceState == null) joinQuery(intent) else null
+        if (linked != null) web.loadUrl(START_URL + linked)
+        else if (savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(START_URL)
 
         updates.start(firstCreate = savedInstanceState == null)
     }
@@ -204,6 +211,25 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         web.destroy()
         super.onDestroy()
+    }
+
+    // An invite link opened while the app is running, in front or behind.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        joinQuery(intent)?.let { web.loadUrl(START_URL + it) }
+    }
+
+    /**
+     * For a group's invite link opened on the phone, the hub's query that offers
+     * to join (?join=<code>, as the website has it); null for anything else.
+     */
+    private fun joinQuery(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val link = intent.data ?: return null
+        intent.data = null
+        if (link.scheme != "https" || link.host != SITE_HOST) return null
+        val code = JOIN_LINK.matchEntire(link.path ?: "")?.groupValues?.get(1) ?: return null
+        return "?join=" + code.uppercase()
     }
 
     // Time since boot carries the reading between checks, so these are only for a

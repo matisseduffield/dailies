@@ -360,5 +360,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = shell
         window.makeKeyAndVisible()
         self.window = window
+        // Opened by a group's invite link (Universal Links): the app wasn't running.
+        if let link = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb })?.webpageURL { App.opened(link: link) }
+    }
+
+    // A group's invite link opened while the app was running, in front or behind.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let link = userActivity.webpageURL { App.opened(link: link) }
     }
 }

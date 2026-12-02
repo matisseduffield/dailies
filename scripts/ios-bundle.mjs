@@ -101,6 +101,10 @@ export const FORBIDDEN = [
   [/Google Play|Play Store|App Store|TestFlight/i, 'store talk'],
   [/download|sideload|upgrade|new version/i, 'words for getting the app some other way'],
   [/sessionStorage|\bprompt\(|\bconfirm\(|\balert\(/, 'something the pages have no use for'],
+  // Groups: nothing a server, a date or a flag could switch on, and nothing left of the design rounds.
+  [/[?&](strip|board|row|head|preview|demo|mock)=/i, 'a preview switch'],
+  [/localhost|127\.0\.0\.1|:5207\b|groups-mock/, 'a test server on a computer'],
+  [/ladderJoin/, 'a way in for a link that no app calls: the apps open the page as ?join='],
 ];
 // Checked against every text file, the files of puzzles too.
 export const FORBIDDEN_CODE = [
