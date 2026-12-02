@@ -22,9 +22,31 @@
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared.css?v=5">
 <style>
-:root { --pick: #5A5C63; --on-pick: #FFFFFF; --op: #F4C52E; --on-op: #17181B; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pick: #B4B5BB; --on-pick: #171719; } }
-:root[data-theme="dark"] { --pick: #B4B5BB; --on-pick: #171719; }
+/* Three families of key. The numbers are what you play with: bright, raised, heavy
+   digits. The operators are gold, pale until one is chosen, then solid. Undo and
+   Restart are only rings. A number picked goes dark; one a move has just made
+   also wears a blue ring. */
+:root {
+  --pick: #3E4047; --on-pick: #FFFFFF; --op: #F4C52E; --on-op: #17181B;
+  --num-hi: #FFFFFF; --num-lo: #F5F6F8; --num-ink: #17181B;
+  --num-lift: inset 0 0 0 1px rgba(0, 0, 0, .05), 0 1px 0 rgba(0, 0, 0, .06), 0 3px 8px rgba(0, 0, 0, .13);
+  --opk-hi: #FCEFC4; --opk-lo: #F7E3A0; --opk-ink: #6B5000; --opk-rim: inset 0 0 0 1px rgba(150, 110, 0, .14);
+  --ring: rgba(0, 0, 0, .13); --socket: rgba(0, 0, 0, .16);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --pick: #C9CACF; --on-pick: #171719;
+  --num-hi: #5E5F63; --num-lo: #4C4D51; --num-ink: #FFFFFF;
+  --num-lift: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .14), 0 3px 8px rgba(0, 0, 0, .45);
+  --opk-hi: #463C22; --opk-lo: #37301B; --opk-ink: #F4C52E; --opk-rim: inset 0 0 0 1px rgba(244, 197, 46, .16);
+  --ring: rgba(255, 255, 255, .14); --socket: rgba(255, 255, 255, .18);
+} }
+:root[data-theme="dark"] {
+  --pick: #C9CACF; --on-pick: #171719;
+  --num-hi: #5E5F63; --num-lo: #4C4D51; --num-ink: #FFFFFF;
+  --num-lift: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .14), 0 3px 8px rgba(0, 0, 0, .45);
+  --opk-hi: #463C22; --opk-lo: #37301B; --opk-ink: #F4C52E; --opk-rim: inset 0 0 0 1px rgba(244, 197, 46, .16);
+  --ring: rgba(255, 255, 255, .14); --socket: rgba(255, 255, 255, .18);
+}
 
 /* The target, then the moves so far */
 .stage-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -47,24 +69,35 @@
 .toast.show { transform: translate(-50%, 0); }
 .toast.warn { color: var(--on-ink); }
 
-/* The count, with Give up at its right */
-.tools { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; }
-.tools-right { display: flex; justify-content: flex-end; }
-.tool { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; background: var(--key); border: 0; border-radius: 99px; font-size: .86rem; font-weight: 500; color: var(--ink); }
-@media (hover: hover) { .tool:hover:not(:disabled) { background: var(--key-down); } }
-.tool:disabled { opacity: .4; cursor: default; }
-.tool.sure { color: var(--neg); }
-/* Small phones or large text (in em, so a bigger font size counts too) */
-.tools { container-type: inline-size; }
-@container (max-width: 21.25em) { .count { white-space: normal; line-height: 1.25; } }
-@container (max-width: 17em) { .tools-right .tool { padding: 0 10px; } }
-.count { font-size: .86rem; color: var(--muted); text-align: center; white-space: nowrap; }
+/* The pad and the line over it share one width, so the count lines up with Undo
+   and Give up with divide; on a big screen the keys stop growing. */
+#play { width: 100%; max-width: 400px; margin-inline: auto; }
+
+/* The count at the left, Give up at the right: quiet words, kept clear of the
+   keys, that ask once more before they end the game */
+.tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 10px; padding-inline: 4px 0; }
+.count { min-width: 0; font-size: .86rem; color: var(--muted); }
 .count b { font-weight: 600; color: var(--ink); }
 .count.over b { color: var(--neg); }
+.give {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
+  background: none; border: 0; border-radius: 99px; font-size: .86rem; font-weight: 500; color: var(--muted); white-space: nowrap;
+  transition: background .12s, color .12s;
+}
+.give::after { content: ""; position: absolute; inset: -4px 0; }
+.give svg { flex: none; }
+@media (hover: hover) { .give:hover { color: var(--ink); } }
+.give.sure { background: color-mix(in srgb, var(--neg) 13%, transparent); color: var(--neg); font-weight: 600; }
 
 /* The pad: Undo, Restart, times and divide across the top, then the six numbers
-   three to a row with minus and plus at their right. Every key is a circle. */
-.pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-bottom: 4px; user-select: none; -webkit-user-select: none; }
+   three to a row with minus and plus at their right. Every key is a circle,
+   sized from the pad's width (--k), and so is what's on it. */
+.pad {
+  --gap: 12px; --k: calc((100cqi - 3 * var(--gap)) / 4);
+  container-type: inline-size;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding-bottom: 4px;
+  user-select: none; -webkit-user-select: none;
+}
 .slots, .ops { display: contents; }
 #undoBtn { grid-area: 1 / 1; }
 #restartBtn { grid-area: 1 / 2; }
@@ -74,26 +107,39 @@
 .op:nth-child(1) { grid-area: 3 / 4; }
 .slot:nth-child(-n+3) { grid-row: 2; }
 .slot:nth-child(n+4) { grid-row: 3; }
-.aux { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; background: linear-gradient(var(--op-hi), var(--op-lo)); border: 0; border-radius: 50%; box-shadow: var(--rim), var(--lift); color: var(--ink); touch-action: manipulation; }
-.aux:active:not(:disabled) { background: var(--key-down); }
+.aux, .slot, .op { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 50%; touch-action: manipulation; }
+
+/* Undo and Restart: rings, quieter than either kind of key */
+.aux { background: none; box-shadow: inset 0 0 0 1.5px var(--ring); color: var(--muted); }
+.aux svg { width: calc(var(--k) * .32); height: auto; }
+.aux:active:not(:disabled) { background: var(--key); color: var(--ink); }
 .aux:disabled { opacity: .4; cursor: default; }
-.slots, .ops { user-select: none; -webkit-user-select: none; }
+
+/* The numbers */
 .slot {
-  aspect-ratio: 1; min-width: 0; padding: 0; background: linear-gradient(var(--key-hi), var(--key)); border: 0; border-radius: 50%; box-shadow: var(--rim), var(--lift);
-  font-size: 1.65rem; font-weight: 500; touch-action: manipulation;
-  transition: background .12s, color .12s, transform .12s;
+  background: linear-gradient(var(--num-hi), var(--num-lo)); box-shadow: var(--num-lift); color: var(--num-ink);
+  font-size: min(2rem, calc(var(--k) * .4)); font-weight: 600; line-height: 1; letter-spacing: -.02em;
+  transition: background .12s, color .12s, transform .12s, box-shadow .12s;
 }
+.slot[data-len="4"] { font-size: min(1.6rem, calc(var(--k) * .3)); }
+.slot[data-len="5"] { font-size: min(1.35rem, calc(var(--k) * .25)); }
+.slot.long { font-size: min(1.1rem, calc(var(--k) * .2)); letter-spacing: -.03em; }
 .slot:active:not(:disabled) { transform: scale(.96); }
-.slot:disabled { background: var(--key); opacity: .35; cursor: default; }
-.slot[aria-pressed="true"] { background: var(--pick); color: var(--on-pick); }
-.slot.long { font-size: 1.15rem; }
+/* Used: an empty socket where the number was */
+.slot:disabled { background: none; border: 2px dashed var(--socket); box-shadow: none; cursor: default; }
+.slot[aria-pressed="true"] { background: var(--pick); box-shadow: 0 3px 8px rgba(0, 0, 0, .18); color: var(--on-pick); }
+/* Just made by a move, and picked for the next one */
+.slot.made[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px var(--accent); }
 .slot.new { animation: pop .22s ease-out; }
 .slot.bad { animation: shake .32s; }
 @keyframes pop { from { transform: scale(.88); } }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-.op { aspect-ratio: 1; min-width: 0; padding: 0; background: linear-gradient(var(--op-hi), var(--op-lo)); border: 0; border-radius: 50%; box-shadow: var(--rim), var(--lift); font-size: 1.7rem; font-weight: 600; line-height: 1; touch-action: manipulation; }
-.op:active { background: var(--key-down); }
-.op[aria-pressed="true"] { background: var(--op); color: var(--on-op); }
+
+/* The operators: drawn on one grid, so all four weigh the same and sit dead centre */
+.op { background: linear-gradient(var(--opk-hi), var(--opk-lo)); box-shadow: var(--opk-rim), var(--lift); color: var(--opk-ink); transition: background .12s, color .12s, box-shadow .12s; }
+.op svg { display: block; width: calc(var(--k) * .36); height: auto; }
+.op:active { filter: brightness(.96); }
+.op[aria-pressed="true"] { background: var(--op); color: var(--on-op); box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 4.5px var(--op); }
 
 /* Over par: the way to see the best moves */
 .reveal { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0; background: none; border: 0; font-size: .9rem; font-weight: 600; color: var(--accent); }
@@ -104,16 +150,16 @@
   .stage { gap: 8px; }
   .goal { padding-top: 6px; }
   .goal b { font-size: 2.6rem; }
-  .slot { font-size: 1.35rem; }
-  .pad { gap: 9px; padding-inline: 14px; }
-  .slot.long { font-size: 1.1rem; }
+  .pad { --gap: 9px; }
+  #play { max-width: 330px; }
+  .tools { min-height: 40px; margin-bottom: 6px; }
 }
 
 .example { display: grid; gap: 6px; padding: 12px 14px; background: var(--bg); border-radius: 18px; font-size: .94rem; }
 .example b { font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
-  .slot, .tool { transition: none; }
+  .slot, .op, .give { transition: none; }
   .slot.new, .slot.bad, .step.new, .steps.swap .step { animation: none; }
 }
 </style>
@@ -156,9 +202,8 @@
   <footer>
     <div id="play">
       <div class="tools">
-        <span></span>
         <p class="count" id="count"></p>
-        <div class="tools-right"><button class="tool" id="giveUpBtn" type="button">Give up</button></div>
+        <button class="give" id="giveUpBtn" type="button"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5V1.8M3 2.2h7.6L8.8 5l1.8 2.8H3"/></svg><span id="giveUpText">Give up</span></button>
       </div>
       <div class="pad">
         <button class="aux" id="undoBtn" type="button" aria-label="Undo a move"><svg width="24" height="24" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11"/><path d="M3.5 7.5h7a4.5 4.5 0 0 1 0 9H8"/></svg></button>
@@ -324,7 +369,9 @@
       const b = $('slots').children[i];
       b.textContent = v == null ? '' : v;
       b.disabled = v == null;
+      b.dataset.len = v == null ? 0 : String(v).length;
       b.classList.toggle('long', String(v).length > 5);
+      b.classList.toggle('made', i === picked && made);
       b.setAttribute('aria-pressed', String(i === picked));
       if (v == null) b.setAttribute('aria-label', 'Used'); else b.removeAttribute('aria-label');
       b.classList.remove('new');
@@ -540,12 +587,12 @@
   let sureTimer = 0;
   function resetGiveUp() {
     clearTimeout(sureTimer);
-    $('giveUpBtn').textContent = 'Give up';
+    $('giveUpText').textContent = 'Give up';
     $('giveUpBtn').classList.remove('sure');
   }
   function giveUp() {
     if (!$('giveUpBtn').classList.contains('sure')) {
-      $('giveUpBtn').textContent = 'Sure?';
+      $('giveUpText').textContent = 'Sure?';
       $('giveUpBtn').classList.add('sure');
       sureTimer = setTimeout(resetGiveUp, 3000);
       return;
@@ -616,8 +663,28 @@
     b.dataset.slot = i;
     return b;
   }));
+  // Each sign drawn on the same 24 grid, its arms 14 long, so all four weigh the
+  // same and sit at the middle of their key, as a character in a font doesn't.
+  const GLYPHS = {
+    '+': 'M5 12h14M12 5v14',
+    '-': 'M5 12h14',
+    '×': 'M7.05 7.05l9.9 9.9M16.95 7.05l-9.9 9.9',
+    '÷': 'M5 12h14',
+  };
+  const glyph = o => {
+    const s = svg(24, 24, GLYPHS[o]);
+    s.setAttribute('stroke-width', '2.6');
+    if (o === '÷') for (const y of [6.2, 17.8]) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', 12); c.setAttribute('cy', y); c.setAttribute('r', 1.75);
+      c.setAttribute('fill', 'currentColor'); c.setAttribute('stroke', 'none');
+      s.append(c);
+    }
+    return s;
+  };
   $('ops').replaceChildren(...L.OPS.map(o => {
-    const b = el('button', 'op', L.sign(o));
+    const b = el('button', 'op');
+    b.append(glyph(o));
     b.type = 'button';
     b.dataset.op = o;
     b.setAttribute('aria-label', OP_NAMES[o]);
