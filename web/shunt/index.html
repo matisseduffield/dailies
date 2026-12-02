@@ -887,7 +887,7 @@
       const there = JSON.parse(localStorage.getItem('hub.shunt'));
       if (there && there.date === date && !there.started) return;
     } catch {}
-    try { localStorage.setItem('hub.shunt', JSON.stringify({ date, text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.spent, par) })); } catch {}
+    try { localStorage.setItem('hub.shunt', JSON.stringify({ date, text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.spent, par), score: { w: rec.won ? 1 : 0, n: rec.spent, p: par, u: rec.gaveUp ? 1 : 0 } })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.

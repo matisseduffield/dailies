@@ -790,7 +790,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(L.parForDay(today, D.epoch), rec.ladder, rec.hints, rec.hinted || []); } catch {}
-    try { localStorage.setItem('hub.slugle', JSON.stringify({ date: Clock.now().toDateString(), text, card, grade: L.grade(rec.ladder.length - 1, L.parForDay(today, D.epoch), rec.hints) })); } catch {}
+    try { localStorage.setItem('hub.slugle', JSON.stringify({ date: Clock.now().toDateString(), text, card, grade: L.grade(rec.ladder.length - 1, L.parForDay(today, D.epoch), rec.hints), score: { w: 1, s: rec.ladder.length - 1, p: L.parForDay(today, D.epoch), h: rec.hints || 0 } })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.

@@ -588,7 +588,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.checks.map(c => c.verdict), !!rec.won); } catch {}
-    try { localStorage.setItem('hub.splice', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.checks.length) })); } catch {}
+    try { localStorage.setItem('hub.splice', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.checks.length), score: { w: rec.won ? 1 : 0, c: rec.checks.length, u: rec.gaveUp ? 1 : 0 } })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.

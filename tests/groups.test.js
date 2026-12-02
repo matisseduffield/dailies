@@ -71,49 +71,120 @@ test('Shunt is clean at or under par, Hard or not', () => {
   assert.equal(grade(true, 13, 12), 1);
   assert.equal(grade(false, 20, 12), 0);
 });
-test('every game saves its grade with its result for the home screen, and only from the day\'s game', () => {
+
+test('every game saves its grade and score with its result for the home screen, and only from the day\'s game', () => {
   for (const game of G.GAMES) {
     const page = fs.readFileSync(path.join(WEB, game, 'index.html'), 'utf8');
     const saves = page.match(/localStorage\.setItem\('hub\.[a-z]+', JSON\.stringify\(\{[^\n]*\}\)\)/g) || [];
     assert.equal(saves.length, 1, game);
-    assert.match(saves[0], /grade: L\.grade\(/, game);
+    assert.match(saves[0], /grade: L\.grade\([^\n]*, score: \{ w: /, game);
+    // Every field the score names is one Groups knows, and every one it knows is there
+    const fields = [...saves[0].slice(saves[0].indexOf('score: {')).matchAll(/\b([a-z]): /g)].map(m => m[1]);
+    assert.deepEqual(fields.sort(), Object.keys(G.SPEC[game].fields).sort(), game);
     // report() reads the day's record (state.days[today]), never Practice's
     const report = page.slice(page.indexOf('function report('), page.indexOf(saves[0]));
     assert.match(report, /const rec = state\.days\[today\];/, game);
   }
 });
 
-// ---- from saved results to a day's grades ----
-const lostOf = r => !!r.lost;
-test('a result counts once finished: lost 0, solved 1, clean 2; an older one without a grade is solved unless lost', () => {
-  assert.equal(G.gradeOf(null, false), null);
-  assert.equal(G.gradeOf({ date: 'x', started: true }, false), null);
-  assert.equal(G.gradeOf({ text: 'Got it in 2', grade: 2 }, false), 2);
-  assert.equal(G.gradeOf({ text: 'Got it in 5' }, false), 1);
-  assert.equal(G.gradeOf({ text: 'Out of tries' }, true), 0);
-  assert.equal(G.gradeOf({ text: 'Odd', grade: 7 }, false), 1);
+// ---- each game's line, rebuilt on another phone from its score ----
+const line = (game, r) => G.lineOf(game, G.check(game, { ...r, g: G.gradeFrom(game, r) }));
+test('each game\'s line is rebuilt from a few numbers in the game\'s own words', () => {
+  assert.equal(line('slugle', { w: 1, s: 5, p: 5, h: 0 }), 'Solved in 5, par 5');
+  assert.equal(line('slugle', { w: 1, s: 7, p: 5, h: 2 }), 'Solved in 7, par 5, 2 hints');
+  assert.equal(line('hunch', { w: 1, n: 4 }), 'Got it in 4');
+  assert.equal(line('hunch', { w: 0, n: 6 }), 'Out of tries');
+  const S = lib('sorted');
+  assert.equal(line('sorted', { w: 1, m: 0, s: 4, t: 4 }), 'No mistakes');
+  assert.equal(line('sorted', { w: 1, m: 2, s: 4, t: 4 }), S.mistakeText(2));
+  assert.equal(line('sorted', { w: 0, m: 4, s: 2, t: 4 }), '2 of 4 sorted');
+  assert.equal(line('reach', { w: 1, n: 4, p: 3 }), 'Solved in 4, par 3');
+  assert.equal(line('reach', { w: 0, n: 2, p: 3 }), 'Gave up');
+  assert.equal(line('cluey', { w: 1, h: 0 }), 'No help');
+  assert.equal(line('cluey', { w: 1, h: 2 }), '2 helps');
+  assert.equal(line('cluey', { w: 0, h: 1 }), 'Gave up');
+  assert.equal(line('mend', { w: 1, l: 2, a: 24, e: 3, u: 0 }), '2 of 24 swaps left');
+  assert.equal(line('mend', { w: 0, l: 0, a: 24, e: 3, u: 1 }), 'Gave up');
+  assert.equal(line('mend', { w: 0, l: 0, a: 24, e: 3, u: 0 }), 'Out of swaps');
+  const D = lib('dated');
+  assert.equal(line('dated', { w: 1, n: 7, t: 7, l: 1 }), `7 of 7, ${D.livesText(1)}`);
+  assert.equal(line('dated', { w: 1, n: 7, t: 7, l: 3 }), `7 of 7, ${D.livesText(3)}`);
+  assert.equal(line('dated', { w: 0, n: 5, t: 7, l: 0 }), '5 of 7, out of lives');
+  const O = lib('overland');
+  assert.equal(line('overland', { w: 1, n: 6, b: 5 }), O.scoreText({ best: 5 }, { won: true, used: 6 }));
+  assert.equal(line('overland', { w: 1, n: 1, b: 1 }), O.scoreText({ best: 1 }, { won: true, used: 1 }));
+  assert.equal(line('overland', { w: 0, n: 8, b: 5 }), O.scoreText({ best: 5 }, { won: false, used: 8 }));
+  assert.equal(line('splice', { w: 1, c: 1, u: 0 }), 'Solved with 1 check');
+  assert.equal(line('splice', { w: 0, c: 3, u: 0 }), 'Out of checks');
+  const T = lib('shunt');
+  assert.equal(line('shunt', { w: 1, n: 14, p: 12, u: 0 }), T.scoreText(14, 12, { won: true }));
+  assert.equal(line('shunt', { w: 0, n: 5, p: 12, u: 1 }), T.scoreText(5, 12, { won: false, gaveUp: true }));
+  assert.equal(line('shunt', { w: 0, n: 30, p: 12, u: 0 }), T.scoreText(30, 12, { won: false, gaveUp: false }));
+  // No score (a result saved before scores), or nothing at all
+  assert.equal(G.lineOf('hunch', { g: 1 }), 'Solved');
+  assert.equal(G.lineOf('hunch', { g: 0 }), 'Lost');
+  assert.equal(G.lineOf('hunch', null), 'Not played');
 });
-test('the saved results become each day\'s grades, in the home screen\'s order', () => {
+test('the grade worked out from a score agrees with each game\'s own rule', () => {
+  const pairs = {
+    slugle: [[{ w: 1, s: 5, p: 5, h: 0 }, [5, 5, 0]], [{ w: 1, s: 5, p: 5, h: 1 }, [5, 5, 1]], [{ w: 1, s: 6, p: 5, h: 0 }, [6, 5, 0]]],
+    hunch: [[{ w: 1, n: 3 }, [true, 3]], [{ w: 1, n: 4 }, [true, 4]], [{ w: 0, n: 6 }, [false, 6]]],
+    sorted: [[{ w: 1, m: 0, s: 4, t: 4 }, [true, 0]], [{ w: 1, m: 1, s: 4, t: 4 }, [true, 1]], [{ w: 0, m: 4, s: 1, t: 4 }, [false, 4]]],
+    reach: [[{ w: 1, n: 3, p: 3 }, [true, 3, 3]], [{ w: 1, n: 4, p: 3 }, [true, 4, 3]], [{ w: 0, n: 1, p: 3 }, [false, 1, 3]]],
+    mend: [[{ w: 1, l: 3, a: 24, e: 3, u: 0 }, [true, 3, 3]], [{ w: 1, l: 1, a: 24, e: 3, u: 0 }, [true, 1, 3]], [{ w: 0, l: 0, a: 24, e: 3, u: 1 }, [false, 0, 3]]],
+    dated: [[{ w: 1, n: 7, t: 7, l: 3 }, [true, 3]], [{ w: 1, n: 7, t: 7, l: 2 }, [true, 2]], [{ w: 0, n: 4, t: 7, l: 0 }, [false, 0]]],
+    overland: [[{ w: 1, n: 4, b: 4 }, [true, 4, 4]], [{ w: 1, n: 5, b: 4 }, [true, 5, 4]], [{ w: 0, n: 9, b: 4 }, [false, 9, 4]]],
+    splice: [[{ w: 1, c: 1, u: 0 }, [true, 1]], [{ w: 1, c: 2, u: 0 }, [true, 2]], [{ w: 0, c: 3, u: 1 }, [false, 3]]],
+    shunt: [[{ w: 1, n: 12, p: 12, u: 0 }, [true, 12, 12]], [{ w: 1, n: 13, p: 12, u: 0 }, [true, 13, 12]], [{ w: 0, n: 3, p: 12, u: 1 }, [false, 3, 12]]],
+  };
+  for (const [game, cases] of Object.entries(pairs)) for (const [score, args] of cases) assert.equal(G.gradeFrom(game, score), lib(game).grade(...args), `${game} ${JSON.stringify(score)}`);
+  for (const h of [0, 2]) for (const w of [0, 1]) assert.equal(G.gradeFrom('cluey', { w, h }), lib('cluey').grade({ won: !!w, checks: h, reveals: 0, misses: 0 }));
+});
+test('a result is shared only whole and in range, with its grade agreeing: nothing else gets through', () => {
+  assert.deepEqual(G.check('hunch', { g: 1, w: 1, n: 4 }), { g: 1, w: 1, n: 4 });
+  assert.deepEqual(G.check('hunch', { g: 2 }), { g: 2 });
+  assert.equal(G.check('hunch', { g: 2, w: 1, n: 4 }), null, 'grade that disagrees');
+  assert.equal(G.check('hunch', { g: 1, w: 1, n: 7 }), null, 'out of range');
+  assert.equal(G.check('hunch', { g: 1, w: 1, n: 4.5 }), null, 'not whole');
+  assert.equal(G.check('hunch', { g: 1, w: 1, n: '4' }), null, 'a string');
+  assert.equal(G.check('hunch', { g: 1, w: 1 }), null, 'missing');
+  assert.equal(G.check('hunch', { g: 1, w: 1, n: 4, text: 'hi' }), null, 'extra');
+  assert.equal(G.check('hunch', { g: 3 }), null);
+  assert.equal(G.check('chess', { g: 1 }), null);
+  assert.equal(G.check('hunch', [1]), null);
+  assert.equal(G.check('sorted', { g: 1, w: 1, m: 1, s: 4, t: 5 }), null);
+});
+
+// ---- from saved results to a day's results ----
+const lostOf = r => !!r.lost;
+test('a game counts once finished; one saved before scores is solved unless lost', () => {
+  assert.equal(G.resultOf('hunch', null, false), null);
+  assert.equal(G.resultOf('hunch', { started: true }, false), null);
+  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 2', grade: 2, score: { w: 1, n: 2 } }, false), { g: 2, w: 1, n: 2 });
+  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 5' }, false), { g: 1 });
+  assert.deepEqual(G.resultOf('hunch', { text: 'Out of tries' }, true), { g: 0 });
+  assert.deepEqual(G.resultOf('hunch', { text: 'Odd', grade: 2, score: { w: 1, n: 99 } }, false), { g: 2 });
+});
+test('the saved results become each day\'s results', () => {
   const today = 'Thu Dec 03 2026', yesterday = 'Wed Dec 02 2026';
-  const results = [
-    { date: today, text: '', grade: 2 }, { date: today, started: true }, { date: yesterday, text: '', lost: true, grade: 0 },
+  const saved = [
+    { date: today, text: '', grade: 2, score: { w: 1, s: 5, p: 5, h: 0 } }, { date: today, started: true }, { date: yesterday, text: '', lost: true, grade: 0, score: { w: 0, m: 4, s: 1, t: 4 } },
     null, { date: today, text: '' }, null, null, null, null, { date: today, text: '', lost: true },
   ];
-  assert.deepEqual(G.dayGrades(results, lostOf), { '2026-12-03': '2---1----0', '2026-12-02': '--0-------' });
+  assert.deepEqual(G.dayResults(saved, lostOf), {
+    '2026-12-03': { slugle: { g: 2, w: 1, s: 5, p: 5, h: 0 }, cluey: { g: 1 }, shunt: { g: 0 } },
+    '2026-12-02': { sorted: { g: 0, w: 0, m: 4, s: 1, t: 4 } },
+  });
   assert.equal(G.keyOf('Mon Nov 30 2026'), '2026-11-30');
   assert.equal(G.keyOf('nonsense'), null);
 });
-test('a day is out of 20: a point a solve, two a clean one', () => {
-  assert.equal(G.points('2222222222'), 20);
-  assert.equal(G.points('21-0------'), 3);
-  assert.equal(G.points('----------'), 0);
-  assert.equal(G.points('bad'), 0);
-  assert.equal(G.played('21-0------'), 3);
-});
-test('what was recorded first stands; gaps are filled', () => {
-  assert.equal(G.merge('2-0-------', '11111-----'), '21011-----');
-  assert.equal(G.merge(undefined, '1---------'), '1---------');
-  assert.equal(G.merge('2---------', 'junk'), '2---------');
+test('a day is out of 20, and what was recorded first stands', () => {
+  const all = Object.fromEntries(G.GAMES.map(g => [g, { g: 2 }]));
+  assert.equal(G.points(all), 20);
+  assert.equal(G.points({ hunch: { g: 1 }, sorted: { g: 0 }, nonsense: { g: 2 } }), 1);
+  assert.equal(G.played({ hunch: { g: 1 }, sorted: { g: 0 } }), 2);
+  assert.deepEqual(G.merge({ hunch: { g: 2 } }, { hunch: { g: 1 }, sorted: { g: 0 } }), { hunch: { g: 2 }, sorted: { g: 0 } });
+  assert.deepEqual(G.merge(undefined, { hunch: { g: 9 } }), {});
 });
 
 // ---- places ----
@@ -124,41 +195,45 @@ test('ties share a place, and the next place skips', () => {
   assert.deepEqual(ranked.map(r => r.tied), [false, false, true, true, false, false]);
   assert.deepEqual(G.rank([row('A', 0), row('B', 0)]).map(r => r.place), [1, 1]);
 });
-test('a group\'s day and week from its board', () => {
-  const board = {
-    members: [{ id: 'm', name: 'Mia' }, { id: 's', name: 'Sam' }],
-    days: { '2026-11-30': { m: '2222222222', s: '1111111111' }, '2026-12-02': { s: '2222222222' }, '2026-12-03': { m: '21--------' }, '2026-11-29': { m: '2222222222' } },
-  };
-  const day = G.dayBoard(board, 's', '2026-12-03');
-  assert.deepEqual(day.map(r => [r.place, r.name, r.points, r.grades, r.me]), [[1, 'Mia', 3, '21--------', false], [2, 'Sam', 0, '----------', true]]);
-  const week = G.weekBoard(board, 's', '2026-12-03');
-  // Monday 30 November to Sunday 6 December; the Sunday before is another week, and days to come are null.
-  assert.deepEqual(week.map(r => [r.name, r.points, r.days]), [
-    ['Sam', 30, [10, 0, 20, 0, null, null, null]],
-    ['Mia', 23, [20, 0, 0, 3, null, null, null]],
-  ]);
+const BOARD = {
+  members: [{ id: 'm', name: 'Mia' }, { id: 's', name: 'Sam' }, { id: 'b', name: 'Ben' }],
+  days: {
+    '2026-11-29': { m: Object.fromEntries(G.GAMES.map(g => [g, { g: 2 }])) },
+    '2026-11-30': { m: { hunch: { g: 2, w: 1, n: 3 } }, s: { hunch: { g: 1, w: 1, n: 5 }, sorted: { g: 1 } } },
+    '2026-12-02': { s: { shunt: { g: 2 } } },
+    '2026-12-03': { m: { hunch: { g: 1, w: 1, n: 5 } }, b: { hunch: { g: 1, w: 1, n: 4 }, sorted: { g: 0 } }, s: { sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } },
+  },
+};
+test('a group\'s day, and its week from Monday with the days each played', () => {
+  const day = G.dayBoard(BOARD, 's', '2026-12-03');
+  assert.deepEqual(day.map(r => [r.place, r.name, r.points, r.played, r.me]), [[1, 'Sam', 2, 1, true], [2, 'Ben', 1, 2, false], [2, 'Mia', 1, 1, false]]);
+  const week = G.weekBoard(BOARD, 's', '2026-12-03');
+  // The Sunday before is another week.
+  assert.deepEqual(week.map(r => [r.name, r.points, r.days]), [['Sam', 6, 3], ['Mia', 3, 2], ['Ben', 1, 1]]);
+  assert.equal(G.daysLine(1), '1 day played');
+  assert.equal(G.daysLine(4), '4 days played');
+  assert.equal(G.playedLine(7), '7 of 10 played');
   assert.deepEqual(G.weekKeys('2026-12-06'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
   assert.equal(G.monday('2026-11-30'), '2026-11-30');
 });
-
-// ---- the strip's words ----
-test('the one-line strip says where you stand in a few words', () => {
-  const board = rows => G.rank(rows);
-  assert.equal(G.standing(board([row('Mia', 0), row('Sam', 0, true)])), 'No one has played yet');
-  assert.equal(G.standing(board([row('Mia', 6), row('Sam', 0, true)])), 'Mia leads on 6');
-  assert.equal(G.standing(board([row('Mia', 15), row('Ben', 10), row('Sam', 8, true), row('Lola', 3)])), '3rd of 4 · Mia leads on 15');
-  assert.equal(G.standing(board([row('Mia', 15), row('Ben', 15), row('Sam', 8, true)])), '3rd of 3 · Ben and Mia lead on 15');
-  assert.equal(G.standing(board([row('Mia', 9), row('Ruby', 8), row('Sam', 8, true)])), 'Joint 2nd of 3 · Mia leads on 9');
-  assert.equal(G.standing(board([row('Mia', 9), row('Ruby', 8), row('Sam', 8, true)]), true), '2nd of 3 · Mia leads on 9');
-  assert.equal(G.standing(board([row('Mia', 2), row('Sam', 8, true)])), '1st of 2 on 8');
-  assert.equal(G.standing(board([row('Mia', 8), row('Sam', 8, true)])), 'Joint 1st of 2 on 8');
-  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(G.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st']);
+test('one game: best first by grade then the game\'s own order, those yet to play last', () => {
+  const hunch = G.gameBoard(BOARD, 's', '2026-12-03', 'hunch');
+  assert.deepEqual(hunch.map(r => [r.place, r.name, G.lineOf('hunch', r.result)]), [[1, 'Ben', 'Got it in 4'], [2, 'Mia', 'Got it in 5'], [0, 'Sam', 'Not played']]);
+  assert.equal(G.gameLead(hunch), 'Ben is ahead');
+  assert.equal(G.gameLead(G.gameBoard(BOARD, 's', '2026-12-03', 'sorted')), 'You are ahead');
+  assert.equal(G.gameLead(G.gameBoard(BOARD, 's', '2026-12-03', 'reach')), 'Not played yet');
+  assert.equal(G.gameLead(G.gameBoard(BOARD, 'x', '2026-12-02', 'shunt')), 'Only Sam');
+  const level = { members: BOARD.members, days: { d: { m: { hunch: { g: 1, w: 1, n: 4 } }, b: { hunch: { g: 1, w: 1, n: 4 } } } } };
+  assert.equal(G.gameLead(G.gameBoard(level, 's', 'd', 'hunch')), 'Ben and Mia are ahead');
+  assert.equal(G.gameLead(G.gameBoard(level, 'm', 'd', 'hunch')), 'Ben and you are ahead');
 });
-test('the small board shows the top three, you always among them', () => {
-  const ranked = G.rank([row('Mia', 15), row('Ben', 10), row('Ruby', 9), row('Sam', 8, true), row('Lola', 3)]);
-  assert.deepEqual(G.topThree(ranked).map(r => r.name), ['Mia', 'Ben', 'Sam']);
-  const up = G.rank([row('Mia', 15), row('Sam', 12, true), row('Ruby', 9), row('Lola', 3)]);
-  assert.deepEqual(G.topThree(up).map(r => r.name), ['Mia', 'Sam', 'Ruby']);
+test('your group\'s line in Groups says where you stand today', () => {
+  const ranked = rows => G.rank(rows);
+  assert.equal(G.todayLine(ranked([row('Mia', 0), row('Sam', 0, true)])), 'No one has played today');
+  assert.equal(G.todayLine(ranked([row('Mia', 6), row('Sam', 0, true)])), 'Not played yet today');
+  assert.equal(G.todayLine(ranked([row('Mia', 15), row('Ben', 10), row('Sam', 8, true), row('Lola', 3), row('Theo', 0), row('Ruby', 2)])), '3rd of 6 today');
+  assert.equal(G.todayLine(ranked([row('Mia', 9), row('Ruby', 8), row('Sam', 8, true)])), 'Joint 2nd of 3 today');
+  assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(G.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '101st']);
 });
 
 // ---- what people type, and links ----
@@ -167,7 +242,7 @@ test('names are one line, trimmed and cut to length', () => {
   assert.equal(G.cleanName('x'.repeat(40)).length, G.NAME_MAX);
   assert.equal(G.cleanName('y'.repeat(60), G.GROUP_MAX).length, G.GROUP_MAX);
   assert.equal(G.cleanName(null), '');
-  assert.equal(G.cleanName('a b'), 'a b');
+  assert.equal(G.cleanName('a\u2028b'), 'a b');
 });
 test('codes are four letters with no vowels, from typing or a link', () => {
   assert.equal(G.cleanCode('bx-m t9q'), 'BXMT');
@@ -177,26 +252,37 @@ test('codes are four letters with no vowels, from typing or a link', () => {
   assert.equal(G.goodCode('BAMT'), false);
   assert.equal(G.codeIn('/g/bxmt', ''), 'BXMT');
   assert.equal(G.codeIn('/', '?join=QHRN'), 'QHRN');
-  assert.equal(G.codeIn('/', '?strip=b&join=QHRN'), 'QHRN');
+  assert.equal(G.codeIn('/', '?board=b&join=QHRN'), 'QHRN');
   assert.equal(G.codeIn('/g/BAMT', ''), '');
   assert.equal(G.codeIn('/g/BXMTX', ''), '');
   assert.equal(G.inviteLink('BXMT'), 'https://dailies.teloone.au/g/BXMT');
 });
 
 // ---- sending ----
-test('a day is sent once it has something the group hasn\'t been sent, and only from the day the phone joined', () => {
-  const group = { since: '2026-12-01', sent: { '2026-12-02': '21--------' } };
-  const byDay = { '2026-11-30': '2222222222', '2026-12-02': '21--------', '2026-12-03': '1---------' };
-  assert.deepEqual(G.toSend(group, byDay), { '2026-12-03': '1---------' });
-  assert.deepEqual(G.toSend(group, { '2026-12-02': '210-------' }), { '2026-12-02': '210-------' });
-  // A grade can't be changed once sent, so a different one is nothing new
-  assert.deepEqual(G.toSend(group, { '2026-12-02': '12--------' }), {});
-  const kept = G.keepSent({ '2026-11-01': '1---------', '2026-12-02': '2---------', '2026-12-03': 'bad' }, '2026-12-03');
-  assert.deepEqual(kept, { '2026-12-02': '2---------' });
+test('a game is sent once, and only from the day the phone joined', () => {
+  const group = { since: '2026-12-01', sent: { '2026-12-02': ['hunch'] } };
+  const byDay = { '2026-11-30': { hunch: { g: 1 } }, '2026-12-02': { hunch: { g: 2 } }, '2026-12-03': { sorted: { g: 1 }, junk: { g: 1 } } };
+  assert.deepEqual(G.toSend(group, byDay), { '2026-12-03': { sorted: { g: 1 } } });
+  assert.deepEqual(G.toSend(group, { '2026-12-02': { hunch: { g: 2 }, reach: { g: 0 } } }), { '2026-12-02': { reach: { g: 0 } } });
+  const kept = G.keepSent({ '2026-11-01': ['hunch'], '2026-12-02': ['hunch', 'chess'], '2026-12-03': 'bad' }, '2026-12-03');
+  assert.deepEqual(kept, { '2026-12-02': ['hunch'] });
+});
+
+// ---- Home is the games ----
+test('Home draws nothing about groups and fetches nothing: it only sends this phone\'s results', () => {
+  const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  const main = page.slice(page.indexOf('<main>'), page.indexOf('</main>'));
+  assert.doesNotMatch(main, /group|strip/i);
+  const render = page.slice(page.indexOf('  function render() {'), page.indexOf('  // The record beside the day'));
+  assert.match(render, /sendResults\(\);/);
+  assert.doesNotMatch(render, /G\.read|drawGroup|Groups/);
+  // The menu's Groups row is the way in, above About
+  assert.ok(page.indexOf('id="groupsRow"') > 0 && page.indexOf('id="groupsRow"') < page.indexOf('id="version"'));
+  assert.doesNotMatch(page, /#menuBtn[^{]*group/i);
 });
 
 // ---- the stand-in server keeps the API's promises ----
-test('the API: start, join by code, results first-stands, no secrets in answers', async t => {
+test('the API: start, join by code, results checked and first-stands, no secrets in answers', async t => {
   const { serve } = await import('../scripts/groups-mock.mjs');
   const server = await serve({ port: 0, today: '2026-12-03', empty: true, quiet: true });
   t.after(() => server.close());
@@ -213,17 +299,21 @@ test('the API: start, join by code, results first-stands, no secrets in answers'
   const look = await ask('GET', `/codes/${made.data.code.toLowerCase()}`);
   assert.deepEqual([look.status, look.data.name, look.data.members, look.data.full], [200, 'Thursday lot', 1, false]);
   const mia = (await ask('POST', `/codes/${made.data.code}/join`, { me: 'Mia' })).data.me;
-  // Results: the first one stands; sending again changes nothing.
-  assert.deepEqual((await ask('PUT', `/groups/${id}/days/2026-12-03`, { grades: '21--------' }, sam)).data, { day: '2026-12-03', grades: '21--------' });
-  assert.deepEqual((await ask('PUT', `/groups/${id}/days/2026-12-03`, { grades: '0221------' }, sam)).data.grades, '2121------');
-  assert.equal((await ask('PUT', `/groups/${id}/days/2026-11-01`, { grades: '1---------' }, sam)).status, 400);
-  assert.equal((await ask('PUT', `/groups/${id}/days/2026-12-03`, { grades: '9---------' }, sam)).status, 400);
+  const day = `/groups/${id}/days/2026-12-03`;
+  assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 1, w: 1, n: 4 } } }, sam)).data, { day: '2026-12-03', games: ['hunch'] });
+  // The first one stands; a gap is filled
+  assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 2, w: 1, n: 2 }, sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } }, sam)).data.games.sort(), ['hunch', 'sorted']);
+  // Anything not whole, in range and agreeing is refused, as is a day out of range
+  for (const results of [{ hunch: { g: 1, w: 1, n: 9 } }, { hunch: { g: 2, w: 1, n: 5 } }, { hunch: { g: 1, w: 1, n: 4, note: 'hi' } }, { chess: { g: 1 } }, {}, 'x']) {
+    assert.equal((await ask('PUT', day, { results }, sam)).status, 400, JSON.stringify(results));
+  }
+  assert.equal((await ask('PUT', `/groups/${id}/days/2026-11-01`, { results: { hunch: { g: 1 } } }, sam)).status, 400);
   const read = await ask('GET', `/groups/${id}?week=2026-11-30`, null, mia);
   assert.equal(read.status, 200);
   assert.deepEqual(read.data.members.map(m => m.name), ['Sam', 'Mia']);
-  assert.deepEqual(read.data.days, { '2026-12-03': { [sam.id]: '2121------' } });
+  assert.deepEqual(read.data.days, { '2026-12-03': { [sam.id]: { hunch: { g: 1, w: 1, n: 4 }, sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } } });
   assert.ok(!JSON.stringify(read.data).includes(sam.secret) && !JSON.stringify(read.data).includes('hash'));
-  // A wrong secret is no group at all; so is a member of another group.
+  // A wrong secret is no group at all.
   assert.equal((await ask('GET', `/groups/${id}?week=2026-11-30`, null, { id: sam.id, secret: 'x'.repeat(32) })).status, 404);
   assert.equal((await ask('GET', `/groups/${id}?week=2026-12-01`, null, sam)).status, 400);
   // Leaving erases you and your days.

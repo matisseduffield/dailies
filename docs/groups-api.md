@@ -12,24 +12,52 @@ written from this page as part of the `dailies` Worker, with a D1 database.
   with every request about that group. Lose the phone's storage and you are a new
   member next time; there is nothing to recover.
 - **Little is shared, and only once a game is finished.** A member's chosen name, and
-  for each day and game one of: not played, lost, solved, clean. Never answers,
-  guesses, times, or anything typed in a puzzle.
-- **First result stands.** A day's grade for a game, once recorded, never changes.
+  for each day and finished game a few whole numbers that game's own line is rebuilt
+  from on other phones (Hunch: the tries; Sorted: the mistakes) plus its grade. Never
+  answers, guesses, times, or anything typed. No text is stored except names.
+- **First result stands.** A game's result for a day, once recorded, never changes.
   Sending it again is harmless, so a phone can resend whenever it is unsure.
 
 ## Scoring (done by the pages, not the server)
 
 A point for each puzzle solved, two for a clean solve, nothing for a loss or a
 puzzle not played. A day is out of 20; a week (Monday to Sunday, in each phone's own
-calendar) out of 140. Ties share a place (1, 1, 3). The server stores grades and does
-no sums, so the rule can change without moving data.
+calendar) out of 140. Ties share a place (1, 1, 3).
+
+## A game's result
+
+`{ g, ...score }`: `g` is the grade (0 lost, 1 solved, 2 clean); the score is every
+field below for that game, each a whole number in its range, and nothing else. `w` is
+1 if solved. The server must work the grade out from the score with the rule below and
+refuse a result whose `g` disagrees. A result saved by an older version of a game has
+no score: then `{ g }` alone is accepted (shown as "Solved" or "Lost").
+
+| Game | Fields (inclusive ranges) | Clean when | Line rebuilt |
+| --- | --- | --- | --- |
+| slugle | w 1..1, s steps 1..99, p par 1..20, h hints 0..99 | h = 0 and s ≤ p | Solved in 5, par 5[, 1 hint] |
+| hunch | w 0..1, n tries 1..6 | n ≤ 3 | Got it in 4 / Out of tries |
+| sorted | w 0..1, m mistakes 0..4, s groups found 0..4, t groups 4..4 | m = 0 | No mistakes / 2 mistakes / 2 of 4 sorted |
+| reach | w 0..1, n moves 0..5, p par 1..5 | n ≤ p | Solved in 4, par 3 / Gave up |
+| cluey | w 0..1, h helps 0..99 | h = 0 | No help / 2 helps / Gave up |
+| mend | w 0..1, l swaps left 0..20, a swaps allowed 1..40, e spare 0..20, u gave up 0..1 | l ≥ e | 2 of 24 swaps left / Gave up / Out of swaps |
+| dated | w 0..1, n placed 0..20, t cards 1..20, l lives 0..3 | l ≥ 3 | 7 of 7, 3 lives left / 5 of 7, out of lives |
+| overland | w 0..1, n guesses 1..40, b best 1..20 | n ≤ b | 4 guesses, best 4 / Lost, best 5 |
+| splice | w 0..1, c checks 0..20, u gave up 0..1 | c ≤ 1 | Solved with 1 check / Gave up / Out of checks |
+| shunt | w 0..1, n moves 0..999, p par 1..99, u gave up 0..1 | n ≤ p | 14 moves, par 12 / Gave up / Out of moves |
+
+Grade: 0 if `w` is 0, else 2 if clean, else 1. `Groups.check(game, result)` in
+`web/groups.js` is this rule as code; the server should port it as it is and the tests
+hold the two to the same answers. The ranges only stop nonsense; they can't stop a
+friend inventing a good day, which a group of friends can live with.
+
+Cluey's line on its own phone starts with the time taken. Times are not shared, so on
+other phones its line is the helps alone. Every other game's line is rebuilt word for
+word.
 
 ## Shapes
 
-- **Grades**: a string of ten characters, one per game in the home screen's order
-  (Slugle, Hunch, Sorted, Reach, Cluey, Mend, Dated, Overland, Splice, Shunt):
-  `-` not played, `0` lost, `1` solved, `2` clean. Example: `21-0------`.
 - **Day**: `YYYY-MM-DD` in the player's own calendar (the day the puzzle was).
+- **Results of a day**: `{ game: result }`, games named as in the table, at most ten.
 - **Ids**: group and member ids are 16 random URL-safe characters. Secrets are 32.
 - **Code**: four capitals from `BCDFGHJKLMNPQRSTVWXZ` (no vowels, so no words).
 - **Names**: a person's up to 24 characters, a group's up to 40; one line, no control
@@ -53,8 +81,8 @@ All under `https://dailies.teloone.au/api`. JSON in and out. Errors are
 | `POST /groups` | `{ name, me }` (group's name, your name) | `201 { id, name, me: { id, secret }, code, until }` |
 | `GET /codes/:code` | | `200 { id, name, members, full }`. Counted guess: see limits |
 | `POST /codes/:code/join` | `{ me }` | `201 { id, name, me: { id, secret } }`. `409` full |
-| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name }], days: { day: { memberId: grades } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
-| `PUT /groups/:id/days/:day` | `{ grades }` | `200 { day, grades }`: the stored grades after merging |
+| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
+| `PUT /groups/:id/days/:day` | `{ results: { game: result } }` | `200 { day, games }`: the games now recorded for you that day |
 | `PATCH /groups/:id` | `{ name }` | `200 { name }`. Anyone in the group may rename it |
 | `PATCH /groups/:id/me` | `{ name }` | `200 { name }` |
 | `DELETE /groups/:id/me` | | `200 { ok: true }`. Leaving erases you |
@@ -67,18 +95,25 @@ guesses, `503` try again. The pages read `5xx` as "can't reach".
 
 ## Results, idempotently
 
-`PUT /groups/:id/days/:day { grades }` merges position by position: a stored digit
-stays, a stored `-` takes the sent character. The answer is the merged string, which
-the phone keeps as "sent" for that day and group. A phone sends a day when its grades
-have a digit that its "sent" copy lacks, so a repeat is a no-op on both sides, and two
-phones sending in either order end the same. One request carries a whole day, so ten
-games finished offline go in one call. The group's `version` goes up only when the
-merge changed something.
+`PUT /groups/:id/days/:day { results }` is refused whole (`400`) if any game in it is
+unknown or its result fails the check above. Otherwise it merges game by game: a game
+already recorded for that member and day keeps what it has, a new one is added. The
+phone keeps, per group and day, the games it has sent, and sends a game only once; a
+repeat is a no-op on both sides, and two phones sending in either order end the same.
+One request carries a whole day. The group's `version` goes up only when the merge
+added something.
 
 The server refuses (`400`) a day more than one day ahead of its own UTC date, more
 than seven days behind it, or earlier than the day before the member joined. (Phones
 only send days from the one they joined on; the day either side allows for time
 zones.) A phone treats a `400` on a day as sent, so a bad day can't jam its queue.
+
+## When the pages ask
+
+Home never asks for anything: it only sends this phone's finished games, quietly, when
+it is shown (at most every 15 seconds). Standings are read when Groups or a group's page
+is opened. A group's page shows the last week it read, with this phone's own results
+added at once, and says in one line when the server can't be reached.
 
 ## Codes and links
 
@@ -87,15 +122,16 @@ in the group opened Invite (`POST /code`), which gives it another week. A code t
 run out may later be given to another group. The link is
 `https://dailies.teloone.au/g/CODE`: the site answers it with the home page, which offers
 to join (the prototype redirects to `/?join=CODE`). The apps will want it as an app
-link (see below). Codes are short, so code lookups and joins that miss are counted
-per network address (kept only as a hashed stub): ten misses in an hour, then `429`
-until the hour is up. Hits don't count.
+link. Codes are short, so code lookups and joins that miss are counted per network
+address (kept only as a hashed stub): ten misses in an hour, then `429` until the hour
+is up. Hits don't count.
 
 ## What is stored
 
 - `groups (id, name, version, created)`
 - `members (id, group_id, name, secret_hash, since, joined_at)`; `since` is the day they joined
-- `days (member_id, day, grades)`, primary key `(member_id, day)`
+- `results (member_id, day, game, g, score)`, primary key `(member_id, day, game)`; `score`
+  is the checked fields as JSON, or null
 - `codes (code, group_id, expires)`
 - `reports (group_id, by_member, at, group_name, names)`: a copy of the names at the time
 - `guesses (who, n, since)`
@@ -107,18 +143,19 @@ Nothing else: no addresses, no phones, no times of play.
 - 20 members a group (`409` past it). 3 groups a phone is the pages' rule: with no
   accounts the server can't count a person's groups.
 - Bodies up to 2 KB; `week` must be a Monday; the answer covers that week's seven days.
-- Day rows older than 35 days are deleted by a daily Cron Trigger. A group with no
+- Result rows older than 35 days are deleted by a daily Cron Trigger. A group with no
   members is deleted with its codes at once. A member who leaves is deleted with
-  their days; the others' boards simply lose that row.
+  their results; the others' boards simply lose that row.
 - Reports: one per member per group per day is kept; each is emailed or listed for
   review. A group can be deleted by hand from the database; its members' next read
   answers `404` and their phones forget it.
 
 ## What the server must check
 
-Every id, day, code and grades string against its pattern before touching the
-database; the member's secret hash on every group request; the day window on `PUT`;
-names cleaned and filtered; body size; method per path; the code guess count. It
+Every id, day, code and game name against its pattern before touching the database;
+each result with the table above (whole numbers, every field, no others, in range,
+grade agreeing); the member's secret hash on every group request; the day window on
+`PUT`; names cleaned and filtered; body size; method per path; the code guess count. It
 must never send a secret or hash in any answer, and the group read lists only member
 ids and names. CORS: allow any origin (the pages run from the site, from
 `https://appassets.androidplatform.net` in the Android app and from `app://dailies` in

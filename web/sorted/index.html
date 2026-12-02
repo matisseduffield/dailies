@@ -517,7 +517,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.guesses, puzzle); } catch {}
-    try { localStorage.setItem('hub.sorted', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, mistakes) })); } catch {}
+    try { localStorage.setItem('hub.sorted', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, mistakes), score: { w: rec.won ? 1 : 0, m: mistakes, s: solved.length, t: puzzle.length } })); } catch {}
   }
 
   function share() {

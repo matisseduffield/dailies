@@ -493,7 +493,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.guesses, L.daily(today, dict), !!rec.hard); } catch {}
-    try { localStorage.setItem('hub.hunch', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.guesses.length) })); } catch {}
+    try { localStorage.setItem('hub.hunch', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.guesses.length), score: { w: rec.won ? 1 : 0, n: rec.guesses.length } })); } catch {}
   }
 
   function share() {

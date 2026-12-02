@@ -16,7 +16,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
+// The pages' own rules for a game's result (ranges, and the grade agreeing with them).
+const Groups = createRequire(import.meta.url)('../web/groups.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
 const GAMES = 10;
@@ -26,7 +29,6 @@ const GROUP_MAX = 40;
 const MAX_BODY = 2048;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
-const GRADES = /^[-012]{10}$/;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[A-Za-z0-9_-]{16}$/;
 const DAY = 864e5;
@@ -38,7 +40,7 @@ const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8'
 // ---- the store, as the database's tables would hold it ----
 // groups: id -> { id, name, version, created }
 // members: id -> { id, group, name, hash (of the secret), since, at }
-// days: `${member}|${day}` -> grades
+// days: `${member}|${day}` -> { game: result }
 // codes: code -> { group, until }
 // reports: [{ group, at, names }]
 // guesses: who -> { n, since }
@@ -105,7 +107,29 @@ function seed(today) {
   // A small seeded random, so the made-up week is the same every run.
   let a = 7;
   const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const dayOf = (plays, skill) => Array.from({ length: GAMES }, () => (rnd() > plays ? '-' : rnd() < 0.12 ? '0' : rnd() < skill ? '2' : '1')).join('');
+  const pick = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  // A made-up result on one game for a grade, as that game would score it.
+  const fake = (game, g) => {
+    const won = g > 0, clean = g === 2;
+    const r = {
+      slugle: () => { const p = pick(4, 6); return { w: 1, s: clean ? p : p + pick(1, 3), p, h: clean ? 0 : pick(0, 1) }; },
+      hunch: () => ({ w: +won, n: !won ? 6 : clean ? pick(2, 3) : pick(4, 6) }),
+      sorted: () => ({ w: +won, m: !won ? 4 : clean ? 0 : pick(1, 3), s: won ? 4 : pick(0, 2), t: 4 }),
+      reach: () => { const p = clean || !won ? pick(3, 5) : pick(3, 4); return { w: +won, n: !won ? pick(0, 3) : clean ? p : pick(p + 1, 5), p }; },
+      cluey: () => ({ w: +won, h: !won ? pick(0, 5) : clean ? 0 : pick(1, 4) }),
+      mend: () => ({ w: +won, l: !won ? 0 : clean ? 3 : pick(1, 2), a: 24, e: 3, u: !won && rnd() < 0.5 ? 1 : 0 }),
+      dated: () => ({ w: +won, n: won ? 7 : pick(3, 6), t: 7, l: !won ? 0 : clean ? 3 : pick(1, 2) }),
+      overland: () => { const b = pick(4, 6); return { w: +won, n: !won ? b + 3 : clean ? b : b + pick(1, 3), b }; },
+      splice: () => ({ w: +won, c: !won ? 3 : clean ? 1 : pick(2, 3), u: 0 }),
+      shunt: () => { const p = pick(10, 20); return { w: +won, n: !won ? pick(3, 9) : clean ? p : p + pick(1, 6), p, u: won ? 0 : 1 }; },
+    }[game]();
+    const out = Groups.check(game, { g: game === 'slugle' ? Math.max(g, 1) : g, ...r });
+    if (!out) throw new Error(`seed: ${game} ${g} ${JSON.stringify(r)}`);
+    return out;
+  };
+  // A day from a line of grades in the home screen's order: - not played, 0 lost, 1 solved, 2 clean.
+  const fromLine = line => Object.fromEntries([...line].map((c, i) => [Groups.GAMES[i], c]).filter(([, c]) => c !== '-').map(([game, c]) => [game, fake(game, Number(c))]));
+  const dayOf = (plays, skill) => fromLine(Array.from({ length: GAMES }, () => (rnd() > plays ? '-' : rnd() < 0.12 ? '0' : rnd() < skill ? '2' : '1')).join(''));
   const make = (group, people, todays) => {
     db.groups.set(group.id, { id: group.id, name: group.name, version: 1, created: Date.now() });
     db.codes.set(group.code, { group: group.id, until: Date.now() + CODE_DAYS * DAY });
@@ -114,7 +138,7 @@ function seed(today) {
       const m = addMember(group.id, p.name, '2026-11-16', me ? group.me : null);
       for (let k = 0; addDays(week, k) < today; k++) db.days.set(`${m.id}|${addDays(week, k)}`, dayOf(p.plays, p.skill));
       // Today: the others' as written; Sam's come from the phone.
-      if (!me && todays[p.name]) db.days.set(`${m.id}|${today}`, todays[p.name]);
+      if (!me && todays[p.name]) db.days.set(`${m.id}|${today}`, fromLine(todays[p.name]));
     }
   };
   make(SEED_PHONE[0], [
@@ -230,16 +254,18 @@ function api(req, url, body, now, today) {
     return [202, { ok: true }];
   }
   if (m[3] && method === 'PUT') {
-    const day = m[3], grades = body.grades;
-    if (!GRADES.test(grades || '')) refuse(400, 'grades: ten of - 0 1 2');
+    const day = m[3], sent = body.results;
+    // Every game named must be one of the ten, and its result whole and in range (Groups.check).
+    if (!sent || typeof sent !== 'object' || Array.isArray(sent) || !Object.keys(sent).length) refuse(400, 'results: { game: result }');
+    for (const [game, r] of Object.entries(sent)) if (!Groups.check(game, r)) refuse(400, `Not a result for ${String(game).slice(0, 20)}`);
     // Days in the player's own calendar: a day or so either side of the server's, a week back at most,
     // and none from before they joined.
     if (day > addDays(today, 1) || day < addDays(today, -7) || day < addDays(member.since, -1)) refuse(400, 'Not a day this group takes');
-    const k = `${member.id}|${day}`, was = db.days.get(k) || '-'.repeat(GAMES);
+    const k = `${member.id}|${day}`, was = db.days.get(k) || {};
     // What was sent first stands; a gap is filled. Sending the same again changes nothing.
-    const merged = [...was].map((c, i) => (c === '-' ? grades[i] : c)).join('');
-    if (merged !== was) { db.days.set(k, merged); touch(group); }
-    return [200, { day, grades: merged }];
+    const merged = Groups.merge(was, sent);
+    if (Object.keys(merged).length !== Object.keys(was).length) { db.days.set(k, merged); touch(group); }
+    return [200, { day, games: Object.keys(merged) }];
   }
   refuse(405, 'Not allowed');
 }
