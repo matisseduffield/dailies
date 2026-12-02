@@ -148,7 +148,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .brow .sub { margin-top: -7px; font-size: .8125rem; line-height: 1.3; color: var(--muted); }
 .brow .nm { font-weight: 500; }
 /* The icons keep a size worth looking at: ten to a line where there's room, else two lines of five.
-   Faded, not played; grey with a red mark at its corner, lost; a gold line under, clean. */
+   Faded, not played; grey with a red line under, lost; a gold line under, clean. */
 .iw { container-type: inline-size; min-width: 0; }
 .icons { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 13px 6px; }
 @container (max-width: 259px) { .icons { grid-template-columns: repeat(5, minmax(0, 34px)); gap: 14px 10px; } }
@@ -156,7 +156,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .ic svg { display: block; width: 100%; height: auto; }
 .ic.none svg { opacity: .2; filter: grayscale(1); }
 .ic.lost svg { opacity: .55; filter: grayscale(1); }
-.ic.lost::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--neg); }
+.ic.lost::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--neg); }
 .ic.clean::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--clean); }
 /* Today and Week: two plain words under the title, the one shown in ink */
 .gp-tabs { gap: 18px; margin: -8px 0 -4px; padding: 0 6px; background: none; }
