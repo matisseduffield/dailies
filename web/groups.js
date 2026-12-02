@@ -5,8 +5,9 @@
 //
 // What is shared: the name someone chose, and for each day and game they have
 // finished, a few numbers the game's own line is rebuilt from (Hunch: the
-// tries; Sorted: the mistakes) and its grade. Never answers, guesses, times or
-// anything typed.
+// tries; Sorted: the mistakes), its grade, and a short string a picture of the
+// play is drawn from. Never answers, words or anything typed; Cluey's time is the
+// one time shared.
 //
 // Scoring, in one sentence: a point for each puzzle solved, two for a clean
 // solve, nothing for a loss or a puzzle not played. A day is out of 20.
@@ -33,76 +34,107 @@
   // w is 1 if solved. From them: whether it was clean, its line in the game's own
   // words (as the home screen shows it).
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  const count = (s, c) => s.split(c).length - 1;
+  const clock = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = String(sec % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+  // A picture's string is at most this long, whatever the game.
+  const PIC_MAX = 81;
   const WON = [0, 1];
   const SPEC = {
     slugle: {
       fields: { w: [1, 1], s: [1, 99], p: [1, 20], h: [0, 99] },
       clean: r => !r.h && r.s <= r.p,
       line: r => `Solved in ${r.s}, par ${r.p}${r.h ? `, ${plural(r.h, 'hint')}` : ''}`,
+      // A letter a step: s, or h for a step a hint gave.
+      pic: (v, r) => /^[sh]+$/.test(v) && v.length === r.s && count(v, 'h') <= r.h,
     },
     hunch: {
       fields: { w: WON, n: [1, 6] },
       clean: r => r.n <= 3,
       line: r => (r.w ? `Got it in ${r.n}` : 'Out of tries'),
+      // Five marks a try: 2 right place, 1 in the word, 0 not in it.
+      pic: (v, r) => /^[012]+$/.test(v) && v.length === r.n * 5 && v.match(/.{5}/g).every((row, i, all) => (row === '22222') === (r.w === 1 && i === all.length - 1)),
     },
     sorted: {
       fields: { w: WON, m: [0, 4], s: [0, 4], t: [4, 4] },
       clean: r => !r.m,
       line: r => (r.w ? (r.m ? plural(r.m, 'mistake') : 'No mistakes') : `${r.s} of ${r.t} sorted`),
+      // A letter a try: the group's level 0 to 3 when it was right, x when it wasn't.
+      pic: (v, r) => /^[0-3x]+$/.test(v) && v.length === r.s + r.m && count(v, 'x') === r.m && new Set(v.replace(/x/g, '')).size === r.s,
     },
     reach: {
       fields: { w: WON, n: [0, 5], p: [1, 5] },
       clean: r => r.n <= r.p,
       line: r => (r.w ? `Solved in ${r.n}, par ${r.p}` : 'Gave up'),
+      // The sign of each move: + - x /. No numbers.
+      pic: (v, r) => /^[-+x/]*$/.test(v) && v.length === r.n,
     },
-    // Cluey's own line starts with the time it took, which isn't shared: the helps are its line.
+    // Its time is shared: it's the game's own result. t is in seconds.
     cluey: {
-      fields: { w: WON, h: [0, 99] },
+      fields: { w: WON, h: [0, 99], t: [0, 359999] },
       clean: r => !r.h,
-      line: r => (r.w ? (r.h ? plural(r.h, 'help') : 'No help') : 'Gave up'),
+      line: r => (r.w ? `${clock(r.t)}, ${r.h ? plural(r.h, 'help') : 'clean'}` : 'Gave up'),
+      // The grid's shape, a letter a square: # block, . filled unaided, c found by a check, r revealed.
+      pic: (v, r) => /^[#.cr]+$/.test(v) && [3, 4, 5, 6, 7, 8, 9].includes(Math.sqrt(v.length)) && (r.h > 0 || !/[cr]/.test(v)),
     },
     mend: {
       fields: { w: WON, l: [0, 20], a: [1, 40], e: [0, 20], u: WON },
       clean: r => r.l >= r.e,
       line: r => (r.w ? `${r.l} of ${r.a} swaps left` : r.u ? 'Gave up' : 'Out of swaps'),
+      // A digit a swap made: how many letters it put right, 0 to 2.
+      pic: (v, r) => /^[012]*$/.test(v) && v.length <= r.a && (!r.w || v.length === r.a - r.l),
     },
     dated: {
       fields: { w: WON, n: [0, 20], t: [1, 20], l: [0, 3] },
       clean: r => r.l >= 3,
       line: r => `${r.n} of ${r.t}, ${r.w ? (r.l === 1 ? '1 life left' : `${r.l} lives left`) : 'out of lives'}`,
+      // A digit a card, in the order dealt: 1 placed right, 0 wrong (a life).
+      pic: (v, r) => /^[01]+$/.test(v) && count(v, '1') === r.n && count(v, '0') === 3 - r.l,
     },
     overland: {
       fields: { w: WON, n: [1, 40], b: [1, 20] },
       clean: r => r.n <= r.b,
       line: r => (r.w ? `${plural(r.n, 'guess', 'guesses')}, best ${r.b}` : `Lost, best ${r.b}`),
+      // A digit a guess: 2 on a shortest route, 1 joined up but off it, 0 never joined.
+      pic: (v, r) => /^[012]+$/.test(v) && v.length === r.n,
     },
     splice: {
       fields: { w: WON, c: [0, 20], u: WON },
       clean: r => r.c <= 1,
       line: r => (r.w ? `Solved with ${plural(r.c, 'check')}` : r.u ? 'Gave up' : 'Out of checks'),
+      // A run of links a check, 1 right and 0 not, checks split by |.
+      pic: (v, r) => { const rows = v.split('|'); return rows.length === r.c && rows.every(x => /^[01]{2,12}$/.test(x) && x.length === rows[0].length) && (!r.w || /^1+$/.test(rows[rows.length - 1])); },
     },
     shunt: {
       fields: { w: WON, n: [0, 999], p: [1, 99], u: WON },
       clean: r => r.n <= r.p,
       line: r => (r.w ? `${plural(r.n, 'move')}, par ${r.p}` : r.u ? 'Gave up' : 'Out of moves'),
+      // Nothing to draw but the moves against par: h if it was played in Hard mode.
+      pic: v => /^h?$/.test(v),
     },
   };
   const gradeFrom = (game, r) => (!r.w ? 0 : SPEC[game].clean(r) ? 2 : 1);
 
   // A game's result as it may be shared: { g } alone (a result saved before games kept a
-  // score), or { g, ...score } where the score is whole and in range and g agrees with it.
+  // score), or { g, ...score } where the score is whole and in range and g agrees with it,
+  // and v, if there, is the game's picture string, short and agreeing with the score.
   // Anything else is null. The server checks with this same rule.
   function check(game, r) {
     const spec = SPEC[game];
     if (!spec || !r || typeof r !== 'object' || Array.isArray(r) || ![0, 1, 2].includes(r.g)) return null;
-    const keys = Object.keys(r).filter(k => k !== 'g');
-    if (!keys.length) return { g: r.g };
+    const keys = Object.keys(r).filter(k => k !== 'g' && k !== 'v');
+    if (!keys.length) return 'v' in r ? null : { g: r.g };
     const names = Object.keys(spec.fields);
     if (keys.length !== names.length || !names.every(k => Number.isInteger(r[k]) && r[k] >= spec.fields[k][0] && r[k] <= spec.fields[k][1])) return null;
     const out = { g: r.g };
     for (const k of names) out[k] = r[k];
-    return gradeFrom(game, out) === r.g ? out : null;
+    if (gradeFrom(game, out) !== r.g) return null;
+    if (!('v' in r)) return out;
+    if (typeof r.v !== 'string' || r.v.length > PIC_MAX || !spec.pic(r.v, out)) return null;
+    return { ...out, v: r.v };
   }
+  // A person's picture of a game is shown only to someone who has finished that game
+  // today, or to the person themselves: a pattern of guesses can give the puzzle away.
+  const canSee = (game, mine) => !!(mine && mine[game]);
   const full = r => !!r && Object.keys(r).length > 1;
   // Its line in the game's own words, or plain words for a result with no score.
   const lineOf = (game, r) => (!r ? 'Not played' : full(r) ? SPEC[game].line(r) : r.g ? 'Solved' : 'Lost');
@@ -111,7 +143,10 @@
   // finished. One saved before games gave a grade counts as solved if it wasn't lost.
   function resultOf(game, saved, lost) {
     if (!saved || saved.started) return null;
-    const scored = saved.score && check(game, { ...saved.score, g: gradeFrom(game, saved.score) });
+    // A picture that doesn't check out is left off; the rest still goes.
+    const score = saved.score && typeof saved.score === 'object' ? saved.score : null, plain = score && { ...score };
+    if (plain) delete plain.v;
+    const scored = score && (check(game, { ...score, g: gradeFrom(game, score) }) || check(game, { ...plain, g: gradeFrom(game, plain) }));
     if (scored) return scored;
     return { g: lost ? 0 : saved.grade === 0 || saved.grade === 1 || saved.grade === 2 ? saved.grade : 1 };
   }
@@ -339,7 +374,7 @@
 
   const Groups = {
     GAMES, SPEC, MAX_GROUPS, MAX_MEMBERS, NAME_MAX, GROUP_MAX, LETTERS,
-    gradeFrom, check, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
+    gradeFrom, check, canSee, clock, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
     keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
     ordinal, todayLine, daysLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
     list, find, put, forget, myName: () => store.get('groups.name', ''),

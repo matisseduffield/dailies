@@ -13,8 +13,9 @@ written from this page as part of the `dailies` Worker, with a D1 database.
   member next time; there is nothing to recover.
 - **Little is shared, and only once a game is finished.** A member's chosen name, and
   for each day and finished game a few whole numbers that game's own line is rebuilt
-  from on other phones (Hunch: the tries; Sorted: the mistakes) plus its grade. Never
-  answers, guesses, times, or anything typed. No text is stored except names.
+  from on other phones (Hunch: the tries; Sorted: the mistakes), its grade, and a short
+  string a small picture of the play is drawn from. Never answers, words or anything
+  typed; the one time shared is Cluey's. No text is stored except names.
 - **First result stands.** A game's result for a day, once recorded, never changes.
   Sending it again is harmless, so a phone can resend whenever it is unsure.
 
@@ -38,7 +39,7 @@ no score: then `{ g }` alone is accepted (shown as "Solved" or "Lost").
 | hunch | w 0..1, n tries 1..6 | n ≤ 3 | Got it in 4 / Out of tries |
 | sorted | w 0..1, m mistakes 0..4, s groups found 0..4, t groups 4..4 | m = 0 | No mistakes / 2 mistakes / 2 of 4 sorted |
 | reach | w 0..1, n moves 0..5, p par 1..5 | n ≤ p | Solved in 4, par 3 / Gave up |
-| cluey | w 0..1, h helps 0..99 | h = 0 | No help / 2 helps / Gave up |
+| cluey | w 0..1, h helps 0..99, t seconds 0..359999 | h = 0 | 4:12, clean / 4:12, 2 helps / Gave up |
 | mend | w 0..1, l swaps left 0..20, a swaps allowed 1..40, e spare 0..20, u gave up 0..1 | l ≥ e | 2 of 24 swaps left / Gave up / Out of swaps |
 | dated | w 0..1, n placed 0..20, t cards 1..20, l lives 0..3 | l ≥ 3 | 7 of 7, 3 lives left / 5 of 7, out of lives |
 | overland | w 0..1, n guesses 1..40, b best 1..20 | n ≤ b | 4 guesses, best 4 / Lost, best 5 |
@@ -50,9 +51,34 @@ Grade: 0 if `w` is 0, else 2 if clean, else 1. `Groups.check(game, result)` in
 hold the two to the same answers. The ranges only stop nonsense; they can't stop a
 friend inventing a good day, which a group of friends can live with.
 
-Cluey's line on its own phone starts with the time taken. Times are not shared, so on
-other phones its line is the helps alone. Every other game's line is rebuilt word for
-word.
+Every game's line is rebuilt word for word. Cluey's time is shared because it is that
+game's own result; no other game shares a time.
+
+## A game's picture
+
+A result with a score may also carry `v`: a string of at most 81 characters that a
+person's day draws as a small picture of the play (see `picture()` in `web/index.html`).
+It is built by the game from what it already records for its own share card: no letters,
+words, numbers of the solution or country names. The server must check it against the
+score exactly as below and refuse the whole result if it doesn't agree; a phone whose
+picture doesn't agree sends the result without it.
+
+| Game | v | Must agree |
+| --- | --- | --- |
+| slugle | a letter a step: s, or h for a step a hint gave | only s and h; length s; no more h than hints |
+| hunch | five marks a try: 2 right place, 1 in the word, 0 not | only 0 1 2; length 5 × n; 22222 exactly once, last, if won, else never |
+| sorted | a letter a try: the group's level 0 to 3 when right, x when not | only 0 to 3 and x; length s + m; m x's; s different levels |
+| reach | the sign of each move: + - x / | only those; length n |
+| cluey | the grid, a letter a square: # block, . filled unaided, c found by a check, r revealed | only those; length a square of 3 to 9; no c or r when h = 0 |
+| mend | a digit a swap made: letters it put right, 0 to 2 | only 0 1 2; at most a long; exactly a - l long if won |
+| dated | a digit a card in the order dealt: 1 placed right, 0 wrong | only 0 1; n ones; 3 - l zeros |
+| overland | a digit a guess: 2 on a shortest route, 1 joined but off it, 0 never joined | only 0 1 2; length n |
+| splice | a run of links a check, 1 right and 0 not, checks split by `|` | runs of 2 to 12, all the same length; c runs; the last all 1 if won |
+| shunt | h if played in Hard mode, else empty | only that |
+
+Shunt has nothing more to draw than its moves against par, so its picture is a par meter.
+A person's pictures are shown only to someone who has finished that game today, or to the
+person themselves (`Groups.canSee`); the line and Clean are always shown.
 
 ## Shapes
 
@@ -131,7 +157,7 @@ is up. Hits don't count.
 - `groups (id, name, version, created)`
 - `members (id, group_id, name, secret_hash, since, joined_at)`; `since` is the day they joined
 - `results (member_id, day, game, g, score)`, primary key `(member_id, day, game)`; `score`
-  is the checked fields as JSON, or null
+  is the checked fields and picture as JSON, or null
 - `codes (code, group_id, expires)`
 - `reports (group_id, by_member, at, group_name, names)`: a copy of the names at the time
 - `guesses (who, n, since)`
@@ -142,7 +168,7 @@ Nothing else: no addresses, no phones, no times of play.
 
 - 20 members a group (`409` past it). 3 groups a phone is the pages' rule: with no
   accounts the server can't count a person's groups.
-- Bodies up to 2 KB; `week` must be a Monday; the answer covers that week's seven days.
+- Bodies up to 2 KB (ten results with pictures fit well inside); `week` must be a Monday; the answer covers that week's seven days.
 - Result rows older than 35 days are deleted by a daily Cron Trigger. A group with no
   members is deleted with its codes at once. A member who leaves is deleted with
   their results; the others' boards simply lose that row.
@@ -153,8 +179,8 @@ Nothing else: no addresses, no phones, no times of play.
 ## What the server must check
 
 Every id, day, code and game name against its pattern before touching the database;
-each result with the table above (whole numbers, every field, no others, in range,
-grade agreeing); the member's secret hash on every group request; the day window on
+each result with the tables above (whole numbers, every field, no others, in range,
+grade agreeing, picture agreeing); the member's secret hash on every group request; the day window on
 `PUT`; names cleaned and filtered; body size; method per path; the code guess count. It
 must never send a secret or hash in any answer, and the group read lists only member
 ids and names. CORS: allow any origin (the pages run from the site, from

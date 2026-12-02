@@ -111,17 +111,34 @@ function seed(today) {
   // A made-up result on one game for a grade, as that game would score it.
   const fake = (game, g) => {
     const won = g > 0, clean = g === 2;
+    const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+    // The end of a list made to be what ends a game: swap in one that may.
+    const endWith = (list, ok) => { if (!ok(list[list.length - 1])) { const i = list.findIndex(ok); if (i >= 0) [list[i], list[list.length - 1]] = [list[list.length - 1], list[i]]; } return list; };
+    const row5 = () => { let s; do { s = Array.from({ length: 5 }, () => pick(0, 2)).join(''); } while (s === '22222'); return s; };
     const r = {
-      slugle: () => { const p = pick(4, 6); return { w: 1, s: clean ? p : p + pick(1, 3), p, h: clean ? 0 : pick(0, 1) }; },
-      hunch: () => ({ w: +won, n: !won ? 6 : clean ? pick(2, 3) : pick(4, 6) }),
-      sorted: () => ({ w: +won, m: !won ? 4 : clean ? 0 : pick(1, 3), s: won ? 4 : pick(0, 2), t: 4 }),
-      reach: () => { const p = clean || !won ? pick(3, 5) : pick(3, 4); return { w: +won, n: !won ? pick(0, 3) : clean ? p : pick(p + 1, 5), p }; },
-      cluey: () => ({ w: +won, h: !won ? pick(0, 5) : clean ? 0 : pick(1, 4) }),
-      mend: () => ({ w: +won, l: !won ? 0 : clean ? 3 : pick(1, 2), a: 24, e: 3, u: !won && rnd() < 0.5 ? 1 : 0 }),
-      dated: () => ({ w: +won, n: won ? 7 : pick(3, 6), t: 7, l: !won ? 0 : clean ? 3 : pick(1, 2) }),
-      overland: () => { const b = pick(4, 6); return { w: +won, n: !won ? b + 3 : clean ? b : b + pick(1, 3), b }; },
-      splice: () => ({ w: +won, c: !won ? 3 : clean ? 1 : pick(2, 3), u: 0 }),
-      shunt: () => { const p = pick(10, 20); return { w: +won, n: !won ? pick(3, 9) : clean ? p : p + pick(1, 6), p, u: won ? 0 : 1 }; },
+      slugle: () => { const p = pick(4, 6), s = clean ? p : p + pick(1, 3), h = clean ? 0 : pick(0, 1), v = [...'s'.repeat(s)]; if (h) v[pick(0, s - 1)] = 'h'; return { w: 1, s, p, h, v: v.join('') }; },
+      hunch: () => { const n = !won ? 6 : clean ? pick(2, 3) : pick(4, 6), rows = Array.from({ length: n }, row5); if (won) rows[n - 1] = '22222'; return { w: +won, n, v: rows.join('') }; },
+      sorted: () => {
+        const m = !won ? 4 : clean ? 0 : pick(1, 3), s = won ? 4 : pick(0, 2);
+        const v = endWith(shuffle([...shuffle(['0', '1', '2', '3']).slice(0, s), ...'x'.repeat(m)]), c => (won ? c !== 'x' : c === 'x'));
+        return { w: +won, m, s, t: 4, v: v.join('') };
+      },
+      reach: () => { const p = clean || !won ? pick(3, 5) : pick(3, 4), n = !won ? pick(0, 3) : clean ? p : pick(p + 1, 5); return { w: +won, n, p, v: Array.from({ length: n }, () => '+-x/'[pick(0, 3)]).join('') }; },
+      cluey: () => {
+        const h = !won ? pick(1, 5) : clean ? 0 : pick(1, 4), v = [...'....#.....' + '..#..' + '.....' + '#....'];
+        const cells = shuffle(v.map((c, i) => (c === '#' ? -1 : i)).filter(i => i >= 0));
+        for (const i of cells.slice(0, Math.min(h, 4))) v[i] = rnd() < 0.6 ? 'c' : 'r';
+        return { w: +won, h, t: pick(150, 900), v: v.join('') };
+      },
+      mend: () => { const u = !won && rnd() < 0.5 ? 1 : 0, l = !won ? 0 : clean ? 3 : pick(1, 2), used = won ? 24 - l : u ? pick(6, 18) : 24; return { w: +won, l, a: 24, e: 3, u, v: Array.from({ length: used }, () => (rnd() < 0.55 ? 2 : rnd() < 0.7 ? 1 : 0)).join('') }; },
+      dated: () => { const l = !won ? 0 : clean ? 3 : pick(1, 2), n = won ? 7 : pick(3, 6); return { w: +won, n, t: 7, l, v: endWith(shuffle([...'1'.repeat(n), ...'0'.repeat(3 - l)]), c => (won || c === '0')).join('') }; },
+      overland: () => { const b = pick(4, 6), n = !won ? b + 3 : clean ? b : b + pick(1, 3); return { w: +won, n, b, v: shuffle([...'2'.repeat(won ? b : pick(1, b - 1))].concat(Array.from({ length: n - (won ? b : 0) }, () => String(pick(0, 1)))).slice(0, n)).join('') }; },
+      splice: () => {
+        const c = !won ? 3 : clean ? 1 : pick(2, 3), part = () => { let s; do { s = Array.from({ length: 6 }, () => (rnd() < 0.6 ? 1 : 0)).join(''); } while (s === '111111'); return s; };
+        const rows = Array.from({ length: c }, part); if (won) rows[c - 1] = '111111';
+        return { w: +won, c, u: 0, v: rows.join('|') };
+      },
+      shunt: () => { const p = pick(10, 20); return { w: +won, n: !won ? pick(3, 9) : clean ? p : p + pick(1, 6), p, u: won ? 0 : 1, v: rnd() < 0.3 ? 'h' : '' }; },
     }[game]();
     const out = Groups.check(game, { g: game === 'slugle' ? Math.max(g, 1) : g, ...r });
     if (!out) throw new Error(`seed: ${game} ${g} ${JSON.stringify(r)}`);
@@ -144,7 +161,7 @@ function seed(today) {
   make(SEED_PHONE[0], [
     { name: 'Mia', plays: 0.95, skill: 0.6 }, { name: 'Ben', plays: 0.85, skill: 0.4 }, { name: 'Sam', plays: 0.75, skill: 0.45 },
     { name: 'Lola', plays: 0.6, skill: 0.35 }, { name: 'Theo', plays: 0.45, skill: 0.3 }, { name: 'Ruby', plays: 0.8, skill: 0.5 },
-  ], { Mia: '2212212-12', Ben: '1121-20111', Lola: '21--------', Ruby: '1201112---' });
+  ], { Mia: '2212202-12', Ben: '1121-20111', Lola: '21--------', Ruby: '1201112---' });
   make(SEED_PHONE[1], [
     { name: 'Ivy', plays: 0.5, skill: 0.3 }, { name: 'Sam', plays: 0.75, skill: 0.45 }, { name: 'Jack', plays: 0.3, skill: 0.2 },
   ], { Ivy: '1-1-------' });

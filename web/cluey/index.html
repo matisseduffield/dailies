@@ -700,7 +700,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec); } catch {}
-    try { localStorage.setItem('hub.cluey', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(rec), score: { w: rec.won ? 1 : 0, h: n } })); } catch {}
+    try { localStorage.setItem('hub.cluey', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(rec), score: { w: rec.won ? 1 : 0, h: n, t: Math.round((rec.ms || 0) / 1000), ...(() => { try { return { v: (p => [...p.answer].map((a, c) => (a === L.BLOCK ? '#' : rec.marks[c] === 'r' ? 'r' : rec.marks[c] === 'c' || rec.marks[c] === 'x' ? 'c' : '.')).join(''))(L.daily(today, D)) }; } catch { return {}; } })() } })); } catch {}
   }
 
   function share() {

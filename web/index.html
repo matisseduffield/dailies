@@ -120,8 +120,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .aboutpg .sheet-body .gp-foot { padding: 2px 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: center; }
 .gp-invite { width: 100%; margin-top: 4px; }
 .gp-end { flex: none; height: max(24px, env(safe-area-inset-bottom, 0px)); }
-/* The standings: a row a person, best first, each with the ten games' own icons in Home's
-   order. Three ways to set the name and points around the icons (?row=1|2|3). */
+/* The standings: a row a person, best first: the name, the points close behind it in the
+   accent, and the ten games' own icons in Home's order under them. */
 .board { display: flex; flex-direction: column; margin: 0; padding: 6px; list-style: none; background: var(--surface); border-radius: 22px; }
 .brow { position: relative; display: grid; gap: 10px; width: 100%; margin: 0; padding: 13px 14px 15px; border-radius: 16px; color: var(--ink); text-align: left; }
 .brow + .brow::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
@@ -134,17 +134,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .brow .nm { min-width: 0; font-size: 1.0625rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brow .pts { flex: none; font-size: 1.0625rem; font-weight: 600; color: var(--accent); }
 .brow .sub { margin-top: -7px; font-size: .8125rem; line-height: 1.3; color: var(--muted); }
-.r2 .sub { margin-top: -4px; }
-/* 1: the name leads, the points close behind it in the accent, the icons under */
-.r1 .nm { font-weight: 500; }
-/* 2: the day's points as one big figure down the left, the name and icons beside it */
-.r2 { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; align-items: center; }
-.r2 .big-pts { grid-row: span 2; justify-self: center; font-size: 1.875rem; font-weight: 500; line-height: 1; letter-spacing: -.02em; }
-.r2 .who, .r2 .iw, .r2 .sub { grid-column: 2; }
-/* 3: the icons are the row; the name and points small under them */
-.r3 { gap: 16px; padding-top: 15px; padding-bottom: 12px; }
-.r3 .nm { font-size: .875rem; }
-.r3 .pts { font-size: .875rem; font-weight: 400; color: var(--muted); }
+.brow .nm { font-weight: 500; }
 /* The icons keep a size worth looking at: ten to a line where there's room, else two lines of five.
    Faded, not played; grey, lost; a gold line under, clean. */
 .iw { container-type: inline-size; min-width: 0; }
@@ -155,25 +145,60 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .ic.none { opacity: .2; filter: grayscale(1); }
 .ic.lost { opacity: .62; filter: grayscale(1); }
 .ic.clean::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--clean); }
-/* Head 2: Today and Week as two plain words under the title, the one shown in ink */
-.head-2 .gp-tabs { gap: 18px; margin: -6px 0 -2px; padding: 0 6px; background: none; }
-.head-2 .gp-tabs .tab { min-height: 40px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-size: 1.0625rem; font-weight: 500; color: var(--faint); }
-.head-2 .gp-tabs .tab[aria-selected="true"] { color: var(--ink); }
-/* One person's day: a row a game, in the game's own words */
-.dlist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.drow { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 58px; padding: 8px 0; }
-.drow + .drow::before { content: ""; position: absolute; top: 0; left: 44px; right: 0; height: 1px; background: var(--line); }
-.drow svg { display: block; width: 30px; height: 30px; }
-.drow .pl { justify-self: center; font-size: 1rem; color: var(--muted); }
-.drow .dtop { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 1rem; line-height: 1.3; }
-.drow .dtop b { min-width: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sheet-body .drow p { font-size: .875rem; line-height: 1.35; color: var(--pos); }
-.sheet-body .drow p.lost { color: var(--neg); }
-.sheet-body .drow p.none { color: var(--muted); }
+/* Today and Week: two plain words under the title, the one shown in ink */
+.gp-tabs { gap: 18px; margin: -6px 0 -2px; padding: 0 6px; background: none; }
+.gp-tabs .tab { min-height: 40px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-size: 1.0625rem; font-weight: 500; color: var(--faint); }
+.gp-tabs .tab[aria-selected="true"] { color: var(--ink); background: none; box-shadow: none; }
+/* A person's day: a page of its own, a block a game in Home's order. Each has the game's icon,
+   its name (and Clean, if it was), how it went in the game's own words, and a small picture of
+   the play drawn from what was shared, in one family: small rounded squares, as the icon's tiles. */
+.pp-sub { padding: 0 6px; font-size: .9375rem; line-height: 1.4; color: var(--muted); }
+.pp-list { margin: 0; padding: 4px 18px; list-style: none; background: var(--surface); border-radius: 22px; }
+.pp { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 14px; padding: 15px 0; }
+.pp + .pp { border-top: 1px solid var(--line); }
+.pp > svg { display: block; width: 32px; height: 32px; }
+.pp.none > svg { opacity: .25; filter: grayscale(1); }
+.pp-top { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 1rem; line-height: 1.3; }
+.sheet-body .pp-line { font-size: .875rem; line-height: 1.35; color: var(--pos); }
+.sheet-body .pp-line.lost { color: var(--neg); }
+.sheet-body .pp-line.none { color: var(--muted); }
 .clean-tag { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--clean-soft); color: var(--ink); font-size: .75rem; font-weight: 600; }
-.drow.me .dtop b::after { content: " (you)"; color: var(--muted); }
-.d-body { gap: 0; padding-top: 0; }
-.sheet-body .d-sub { margin: -4px 0 6px; font-size: .875rem; color: var(--muted); }
+:root { --p-good: #3A9D66; --p-near: #E2B12C; --p-bad: #D2554A; --p-off: #C4C6CC; --p-line: #B9BBC2; --p-block: #3A3B40; --p-l0: #4A6DE8; --p-l3: #E1803A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --p-good: #4DB77E; --p-near: #E8BD3E; --p-bad: #E0695E; --p-off: #58595D; --p-line: #5A5A5E; --p-block: #111113; } }
+:root[data-theme="dark"] { --p-good: #4DB77E; --p-near: #E8BD3E; --p-bad: #E0695E; --p-off: #58595D; --p-line: #5A5A5E; --p-block: #111113; }
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 10px; }
+.pic i { display: block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--p-line); font-style: normal; }
+.pic i.g, .pic i.n, .pic i.b, .pic i.o, .pic i.k, .pic i[class^="l"] { box-shadow: none; }
+.pic i.g { background: var(--p-good); }
+.pic i.n { background: var(--p-near); }
+.pic i.b { background: var(--p-bad); }
+.pic i.o { background: var(--p-off); }
+.pic i.k { background: var(--p-block); }
+.pic i.l0 { background: var(--p-l0); }
+.pic i.l1 { background: var(--p-good); }
+.pic i.l2 { background: var(--p-near); }
+.pic i.l3 { background: var(--p-l3); }
+.pic i.f { opacity: .45; }
+/* par, or the fewest there are: a short upright rule after that many */
+.pic .par { width: 2px; height: 18px; margin: 0 3px; border-radius: 1px; background: var(--muted); }
+.pic.grid { display: grid; grid-template-columns: repeat(var(--cols), 12px); }
+.pic.cl { gap: 2px; }
+.pic.cl i { width: 9px; height: 9px; border-radius: 2px; }
+.pic.rows { display: grid; gap: 4px; }
+.pic.rows .pic { margin: 0; }
+.pic.cards i { width: 11px; height: 17px; }
+.pic i.op { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; box-shadow: none; background: var(--p-l0); color: #FFFFFF; font-size: .8125rem; font-weight: 600; line-height: 1; }
+.pic.chain { gap: 0; }
+.pic.chain i.end { width: 10px; height: 10px; border-radius: 2px; box-shadow: none; background: var(--p-block); }
+.pic.chain i.end.f { opacity: .25; }
+.pic.chain i.d { width: 11px; height: 11px; border-radius: 50%; }
+.pic.chain .ln { width: 7px; height: 2px; background: var(--line-strong); }
+.pic .meter { position: relative; width: 168px; height: 8px; border-radius: 4px; background: var(--line); }
+.pic .meter b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--p-good); }
+.pic .meter b.n { background: var(--p-near); }
+.pic .meter b.b { background: var(--p-bad); }
+.pic .meter .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); }
+.pic .note { margin-left: 10px; font-size: .8125rem; color: var(--muted); }
 /* Its other things, behind the dots at the top: the More panel, beside its button */
 .aboutpg .menu { top: calc(58px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); }
 .menu-row.armed span { color: var(--neg); }
@@ -362,15 +387,16 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </form>
 </dialog>
 
-<!-- One person's day -->
-<dialog class="sheet" id="detailSheet" aria-labelledby="detailTitle">
+<!-- One person's day: a block a game, with a picture of how it went -->
+<dialog class="sheet aboutpg" id="personPage" aria-labelledby="personTitle">
   <div class="sheet-head">
-    <h2 id="detailTitle" tabindex="-1" autofocus></h2>
-    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+    <button class="icon-btn" type="button" data-close aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
+    <h2 id="personTitle" tabindex="-1" autofocus></h2>
   </div>
-  <div class="sheet-body d-body">
-    <p class="d-sub" id="detailSub"></p>
-    <ol class="dlist" id="detailList"></ol>
+  <div class="sheet-body">
+    <p class="pp-sub" id="personSub"></p>
+    <ol class="pp-list" id="personList"></ol>
+    <div class="gp-end"></div>
   </div>
 </dialog>
 
@@ -643,7 +669,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   // The top one goes: a panel, a sheet over a page, a step of Groups, then the page.
   window.ladderBack = () => {
     if (!$('groupMenu').hidden) { showGroupMenu(false); return true; }
-    for (const d of [detail, nameSheet, invite, page, gsheet, about]) {
+    for (const d of [nameSheet, invite, person, page, gsheet, about]) {
       if (!d.open) continue;
       if (d === gsheet && groupsBack()) return true;
       d.close();
@@ -700,18 +726,13 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   // Reached from More only: Home never draws or fetches anything about groups. It only
   // sends this phone's finished games, quietly, when the page is shown.
   const G = window.Groups;
-  // A person's row on a group's page, three ways: 1, the name leads; 2, the points as a big
-  // figure; 3, the icons first. ?row=2 or ?row=3 to compare. ?head=2: Today and Week as plain words.
-  const ROW = (/[?&]row=([123])\b/.exec(location.search) || [])[1] || '1';
-  const HEAD = (/[?&]head=([12])\b/.exec(location.search) || [])[1] || '1';
   const CHEVRON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
-  const page = $('groupPage'), gsheet = $('groupsSheet'), invite = $('inviteSheet'), nameSheet = $('nameSheet'), detail = $('detailSheet');
+  const page = $('groupPage'), gsheet = $('groupsSheet'), invite = $('inviteSheet'), nameSheet = $('nameSheet'), person = $('personPage');
   const todayKey = () => G.keyFor(Clock.now());
   const myResults = () => G.dayResults(GAMES.map(g => store.get(g.id)), lostIt);
   const people = n => (n === 1 ? '1 person' : `${n} people`);
   const iconOf = g => `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${g.icon}</svg>`;
   const pointsWord = n => (n === 1 ? '1 point' : `${n} points`);
-  page.classList.toggle('head-2', HEAD === '2');
 
   let sent = 0;
   function sendResults() {
@@ -750,13 +771,12 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       drawGroup();
     });
   }
-  // A person's row: the ten games' icons, with their name and points set one of three ways
-  // (ROW). The week has "4 days played" where the icons go. A tap on a day's row opens it.
+  // A person's row: their name, their points close behind it, and the ten games' icons
+  // under. The week has "4 days played" where the icons go. A tap on a day's row opens it.
   function personRow(r, today) {
-    const row = el('li', `brow r${ROW}${r.me ? ' me' : ''}`);
+    const row = el('li', r.me ? 'brow me' : 'brow');
     const who = el('span', 'who');
-    who.append(el('span', 'nm', r.name));
-    if (ROW !== '2') who.append(el('span', 'pts', r.points));
+    who.append(el('span', 'nm', r.name), el('span', 'pts', r.points));
     let body;
     if (today) {
       body = el('span', 'iw');
@@ -769,9 +789,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       }
       body.append(icons);
     } else body = el('span', 'sub', G.daysLine(r.days));
-    if (ROW === '2') row.append(el('span', 'big-pts', r.points), who, body);
-    else if (ROW === '3' && today) row.append(body, who);
-    else row.append(who, body);
+    row.append(who, body);
     // Said, as the order and the pictures can't be
     const said = `${G.ordinal(r.place)}${r.tied ? ', level' : ''}${r.me ? ', you' : ''}, ${pointsWord(r.points)}`;
     row.append(el('span', 'sr', today ? `, ${said}. ${GAMES.map(game => `${game.name} ${G.lineOf(game.id, r.results[game.id])}`).join(', ')}` : `, ${said}`));
@@ -798,35 +816,68 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   }
   for (const [id, which] of [['tabToday', 'today'], ['tabWeek', 'week']]) $(id).addEventListener('click', () => { tab = which; drawGroup(); });
 
-  // A row of a day or of a game: a picture or a place, a name (with Clean, if it was),
-  // and how it went in the game's own words, coloured as Home colours them.
-  function detailRow(lead, name, res, game, me) {
-    const li = el('li', me ? 'drow me' : 'drow');
-    const top = el('span', 'dtop');
-    top.append(el('b', '', name));
-    if (res && res.g === 2) top.append(el('span', 'clean-tag', 'Clean'));
-    const words = el('span');
-    words.append(top, el('p', !res ? 'none' : res.g === 0 ? 'lost' : '', G.lineOf(game, res)));
-    li.append(lead, words);
-    return li;
+  // ---- a person's day ----
+  // A small picture of a game as it was played, drawn from the string the game shared
+  // (groups.js says what each letter means). Nothing that isn't there is drawn; no letters,
+  // words or numbers of the puzzle. Null when there is no picture.
+  const OPS = { '+': '+', '-': '−', x: '×', '/': '÷' };
+  function picture(game, r) {
+    if (!r || typeof r.v !== 'string') return null;
+    const v = r.v, box = el('div', 'pic');
+    const sq = (cls, text) => el('i', cls, text);
+    // The par mark goes after the par-th one, when there were more
+    const upTo = (i, p) => { if (i + 1 === p && v.length > p) box.append(el('span', 'par')); };
+    const grid = cols => { box.classList.add('grid'); box.style.setProperty('--cols', cols); };
+    if (game === 'slugle') [...v].forEach((c, i) => { box.append(sq(c === 's' && i < r.p ? 'g' : 'n')); upTo(i, r.p); });
+    else if (game === 'hunch') { grid(5); for (const c of v) box.append(sq(['o', 'n', 'g'][c])); }
+    else if (game === 'sorted') for (const c of v) box.append(sq(c === 'x' ? 'b' : `l${c}`));
+    else if (game === 'reach') { if (!v) return null; [...v].forEach((c, i) => { box.append(sq('op', OPS[c])); upTo(i, r.p); }); }
+    else if (game === 'cluey') { grid(Math.sqrt(v.length)); box.classList.add('cl'); for (const c of v) box.append(sq(c === '#' ? 'k' : c === 'r' ? 'b' : c === 'c' ? 'n' : r.w ? 'g' : 'o')); }
+    else if (game === 'mend') { grid(12); for (const c of v) box.append(sq(['', 'n', 'g'][c])); for (let i = v.length; i < r.a; i++) box.append(sq('f')); }
+    else if (game === 'dated') { box.classList.add('cards'); for (const c of v) box.append(sq(c === '1' ? 'g' : 'b')); }
+    else if (game === 'overland') {
+      box.classList.add('chain');
+      box.append(sq('end'));
+      for (const c of v) box.append(el('span', 'ln'), sq(`d ${['b', 'n', 'g'][c]}`));
+      box.append(el('span', 'ln'), sq(r.w ? 'end' : 'end f'));
+    } else if (game === 'splice') {
+      box.classList.add('rows');
+      for (const row of v.split('|')) { const line = el('div', 'pic'); for (const c of row) line.append(sq(c === '1' ? 'g' : '')); box.append(line); }
+    } else if (game === 'shunt') {
+      const meter = el('span', 'meter'), scale = Math.max(r.n, r.p) * 1.25, fill = el('b', !r.w ? 'b' : r.n <= r.p ? '' : 'n'), tick = el('span', 'tick');
+      fill.style.width = `${Math.min(100, (r.n / scale) * 100)}%`;
+      tick.style.left = `${(r.p / scale) * 100}%`;
+      meter.append(fill, tick);
+      box.append(meter);
+      if (v === 'h') box.append(el('span', 'note', 'Hard'));
+    } else return null;
+    box.setAttribute('aria-hidden', 'true');
+    return box;
   }
-  function openDetail(title, sub, rows) {
-    $('detailTitle').textContent = title;
-    $('detailSub').textContent = sub;
-    $('detailList').replaceChildren(...rows);
-    detail.showModal();
+  // Their day, a block a game. A picture is held back from someone yet to finish that game
+  // today, as a pattern of guesses can give a puzzle away; it appears once they have.
+  function openPerson(r) {
+    const mine = myResults()[todayKey()] || {};
+    $('personTitle').textContent = r.me ? `${r.name} (you)` : r.name;
+    $('personSub').textContent = `${pointsWord(r.points)} · ${r.played} of ${GAMES.length} played`;
+    $('personList').replaceChildren(...GAMES.map(game => {
+      const res = r.results[game.id] || null, li = el('li', res ? 'pp' : 'pp none');
+      li.innerHTML = iconOf(game);
+      const words = el('div'), top = el('div', 'pp-top');
+      top.append(el('span', '', game.name));
+      if (res && res.g === 2) top.append(el('span', 'clean-tag', 'Clean'));
+      words.append(top, el('p', `pp-line${!res ? ' none' : res.g === 0 ? ' lost' : ''}`, G.lineOf(game.id, res)));
+      const pic = res && (r.me || G.canSee(game.id, mine)) ? picture(game.id, res) : null;
+      if (pic) words.append(pic);
+      li.append(words);
+      return li;
+    }));
+    if (!person.open) person.showModal();
+    person.scrollTop = 0;
     tellBack();
   }
-  // One person's day, the ten games in Home's order
-  function openPerson(r) {
-    openDetail(r.me ? `${r.name} (you)` : r.name, `${pointsWord(r.points)} today`, GAMES.map(game => {
-      const pic = el('span');
-      pic.innerHTML = iconOf(game);
-      return detailRow(pic.firstChild, game.name, r.results[game.id] || null, game.id, false);
-    }));
-  }
-  detail.addEventListener('click', e => { if (e.target === detail || e.target.closest('[data-close]')) detail.close(); });
-  detail.addEventListener('close', tellBack);
+  person.addEventListener('click', e => { if (e.target.closest('[data-close]')) person.close(); });
+  person.addEventListener('close', tellBack);
 
   // Its other things: rename it, change your name, leave, report.
   let leaving = false;

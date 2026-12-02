@@ -80,7 +80,9 @@ test('every game saves its grade and score with its result for the home screen, 
     assert.match(saves[0], /grade: L\.grade\([^\n]*, score: \{ w: /, game);
     // Every field the score names is one Groups knows, and every one it knows is there
     const fields = [...saves[0].slice(saves[0].indexOf('score: {')).matchAll(/\b([a-z]): /g)].map(m => m[1]);
-    assert.deepEqual(fields.sort(), Object.keys(G.SPEC[game].fields).sort(), game);
+    assert.deepEqual(fields.filter(f => f !== 'v').sort(), Object.keys(G.SPEC[game].fields).sort(), game);
+    // and its picture, made where it can't stop the result saving
+    assert.match(saves[0], /\.\.\.\(\(\) => \{ try \{ return \{ v: /, game);
     // report() reads the day's record (state.days[today]), never Practice's
     const report = page.slice(page.indexOf('function report('), page.indexOf(saves[0]));
     assert.match(report, /const rec = state\.days\[today\];/, game);
@@ -100,9 +102,10 @@ test('each game\'s line is rebuilt from a few numbers in the game\'s own words',
   assert.equal(line('sorted', { w: 0, m: 4, s: 2, t: 4 }), '2 of 4 sorted');
   assert.equal(line('reach', { w: 1, n: 4, p: 3 }), 'Solved in 4, par 3');
   assert.equal(line('reach', { w: 0, n: 2, p: 3 }), 'Gave up');
-  assert.equal(line('cluey', { w: 1, h: 0 }), 'No help');
-  assert.equal(line('cluey', { w: 1, h: 2 }), '2 helps');
-  assert.equal(line('cluey', { w: 0, h: 1 }), 'Gave up');
+  const C = lib('cluey');
+  assert.equal(line('cluey', { w: 1, h: 0, t: 252 }), `${C.clock(252000)}, clean`);
+  assert.equal(line('cluey', { w: 1, h: 2, t: 3725 }), `${C.clock(3725000)}, 2 helps`);
+  assert.equal(line('cluey', { w: 0, h: 1, t: 60 }), 'Gave up');
   assert.equal(line('mend', { w: 1, l: 2, a: 24, e: 3, u: 0 }), '2 of 24 swaps left');
   assert.equal(line('mend', { w: 0, l: 0, a: 24, e: 3, u: 1 }), 'Gave up');
   assert.equal(line('mend', { w: 0, l: 0, a: 24, e: 3, u: 0 }), 'Out of swaps');
@@ -138,7 +141,7 @@ test('the grade worked out from a score agrees with each game\'s own rule', () =
     shunt: [[{ w: 1, n: 12, p: 12, u: 0 }, [true, 12, 12]], [{ w: 1, n: 13, p: 12, u: 0 }, [true, 13, 12]], [{ w: 0, n: 3, p: 12, u: 1 }, [false, 3, 12]]],
   };
   for (const [game, cases] of Object.entries(pairs)) for (const [score, args] of cases) assert.equal(G.gradeFrom(game, score), lib(game).grade(...args), `${game} ${JSON.stringify(score)}`);
-  for (const h of [0, 2]) for (const w of [0, 1]) assert.equal(G.gradeFrom('cluey', { w, h }), lib('cluey').grade({ won: !!w, checks: h, reveals: 0, misses: 0 }));
+  for (const h of [0, 2]) for (const w of [0, 1]) assert.equal(G.gradeFrom('cluey', { w, h, t: 100 }), lib('cluey').grade({ won: !!w, checks: h, reveals: 0, misses: 0 }));
 });
 test('a result is shared only whole and in range, with its grade agreeing: nothing else gets through', () => {
   assert.deepEqual(G.check('hunch', { g: 1, w: 1, n: 4 }), { g: 1, w: 1, n: 4 });
@@ -154,6 +157,49 @@ test('a result is shared only whole and in range, with its grade agreeing: nothi
   assert.equal(G.check('hunch', [1]), null);
   assert.equal(G.check('sorted', { g: 1, w: 1, m: 1, s: 4, t: 5 }), null);
 });
+test('a picture goes with a result only when it is short and agrees with the score', () => {
+  const ok = (game, r) => assert.deepEqual(G.check(game, r), r, `${game} ${r.v}`);
+  const no = (game, r) => assert.equal(G.check(game, r), null, `${game} ${r.v}`);
+  ok('slugle', { g: 1, w: 1, s: 6, p: 5, h: 1, v: 'sshsss' });
+  no('slugle', { g: 1, w: 1, s: 6, p: 5, h: 0, v: 'sshsss' });
+  no('slugle', { g: 1, w: 1, s: 6, p: 5, h: 1, v: 'sssss' });
+  ok('hunch', { g: 1, w: 1, n: 4, v: '00100' + '01200' + '22021' + '22222' });
+  no('hunch', { g: 1, w: 1, n: 4, v: '22222' + '01200' + '22021' + '22222' });
+  no('hunch', { g: 0, w: 0, n: 6, v: '00100'.repeat(5) + '22222' });
+  ok('hunch', { g: 0, w: 0, n: 6, v: '00100'.repeat(6) });
+  ok('sorted', { g: 1, w: 1, m: 1, s: 4, t: 4, v: '0x123' });
+  no('sorted', { g: 1, w: 1, m: 1, s: 4, t: 4, v: '0x113' });
+  ok('reach', { g: 2, w: 1, n: 3, p: 3, v: '+x/' });
+  no('reach', { g: 2, w: 1, n: 3, p: 3, v: '+7/' });
+  ok('cluey', { g: 1, w: 1, h: 2, t: 300, v: '....#' + '.c...' + '..#..' + '...r.' + '#....' });
+  no('cluey', { g: 2, w: 1, h: 0, t: 300, v: '....#' + '.c...' + '..#..' + '.....' + '#....' });
+  no('cluey', { g: 1, w: 1, h: 2, t: 300, v: '....#.c...' });
+  ok('mend', { g: 1, w: 1, l: 2, a: 24, e: 3, u: 0, v: '2'.repeat(22) });
+  no('mend', { g: 1, w: 1, l: 2, a: 24, e: 3, u: 0, v: '2'.repeat(20) });
+  ok('dated', { g: 1, w: 1, n: 7, t: 7, l: 2, v: '11101111' });
+  no('dated', { g: 1, w: 1, n: 7, t: 7, l: 2, v: '1111111' });
+  ok('overland', { g: 1, w: 1, n: 5, b: 4, v: '22122' });
+  ok('splice', { g: 1, w: 1, c: 2, u: 0, v: '110101|111111' });
+  no('splice', { g: 1, w: 1, c: 2, u: 0, v: '110101|111011' });
+  no('splice', { g: 1, w: 1, c: 2, u: 0, v: '110101|1111' });
+  ok('shunt', { g: 1, w: 1, n: 14, p: 12, u: 0, v: 'h' });
+  no('shunt', { g: 1, w: 1, n: 14, p: 12, u: 0, v: 'hard' });
+  // Never words, never long, never without a score
+  no('hunch', { g: 1, w: 1, n: 4, v: 'a'.repeat(20) });
+  no('overland', { g: 1, w: 1, n: 40, b: 4, v: '1'.repeat(82) });
+  no('hunch', { g: 1, v: '22222' });
+});
+test('a picture is shown only to someone who has finished that game today', () => {
+  assert.equal(G.canSee('hunch', { hunch: { g: 0 } }), true);
+  assert.equal(G.canSee('hunch', { hunch: { g: 2, w: 1, n: 2 } }), true);
+  assert.equal(G.canSee('hunch', { sorted: { g: 1 } }), false);
+  assert.equal(G.canSee('hunch', {}), false);
+  assert.equal(G.canSee('hunch', undefined), false);
+  // The page asks for it per game, and the person themselves always sees their own
+  const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
+  assert.match(page, /res && \(r\.me \|\| G\.canSee\(game\.id, mine\)\) \? picture\(game\.id, res\) : null/);
+  assert.match(page, /const mine = myResults\(\)\[todayKey\(\)\] \|\| \{\};/);
+});
 
 // ---- from saved results to a day's results ----
 const lostOf = r => !!r.lost;
@@ -164,6 +210,9 @@ test('a game counts once finished; one saved before scores is solved unless lost
   assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 5' }, false), { g: 1 });
   assert.deepEqual(G.resultOf('hunch', { text: 'Out of tries' }, true), { g: 0 });
   assert.deepEqual(G.resultOf('hunch', { text: 'Odd', grade: 2, score: { w: 1, n: 99 } }, false), { g: 2 });
+  // A picture that doesn't agree is left off, and the rest still goes
+  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 2', score: { w: 1, n: 2, v: 'nonsense' } }, false), { g: 2, w: 1, n: 2 });
+  assert.deepEqual(G.resultOf('hunch', { text: 'Got it in 2', score: { w: 1, n: 2, v: '0120022222' } }, false), { g: 2, w: 1, n: 2, v: '0120022222' });
 });
 test('the saved results become each day\'s results', () => {
   const today = 'Thu Dec 03 2026', yesterday = 'Wed Dec 02 2026';
@@ -289,6 +338,8 @@ test('the API: start, join by code, results checked and first-stands, no secrets
   const mia = (await ask('POST', `/codes/${made.data.code}/join`, { me: 'Mia' })).data.me;
   const day = `/groups/${id}/days/2026-12-03`;
   assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 1, w: 1, n: 4 } } }, sam)).data, { day: '2026-12-03', games: ['hunch'] });
+  // A picture that doesn't agree with its score is refused
+  assert.equal((await ask('PUT', day, { results: { reach: { g: 2, w: 1, n: 3, p: 3, v: '+x' } } }, sam)).status, 400);
   // The first one stands; a gap is filled
   assert.deepEqual((await ask('PUT', day, { results: { hunch: { g: 2, w: 1, n: 2 }, sorted: { g: 2, w: 1, m: 0, s: 4, t: 4 } } }, sam)).data.games.sort(), ['hunch', 'sorted']);
   // Anything not whole, in range and agreeing is refused, as is a day out of range

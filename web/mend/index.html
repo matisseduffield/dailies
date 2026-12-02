@@ -627,7 +627,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.left, L.daily(today, D).shape.spare, rec); } catch {}
-    try { localStorage.setItem('hub.mend', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.left, L.daily(today, D).shape.spare), score: { w: rec.won ? 1 : 0, l: rec.left || 0, a: L.daily(today, D).swaps, e: L.daily(today, D).shape.spare, u: rec.gaveUp ? 1 : 0 } })); } catch {}
+    try { localStorage.setItem('hub.mend', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.left, L.daily(today, D).shape.spare), score: { w: rec.won ? 1 : 0, l: rec.left || 0, a: L.daily(today, D).swaps, e: L.daily(today, D).shape.spare, u: rec.gaveUp ? 1 : 0, ...(() => { try { return { v: (p => L.gains(p.start, p.answer, rec.moves).join(''))(L.daily(today, D)) }; } catch { return {}; } })() } })); } catch {}
   }
 
   // The blank square in a share follows the phone's theme, as the big word games do.
