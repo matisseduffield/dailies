@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const load = () => import('../worker/worker.js').then(m => m.default);
-const get = (path, cf) => ({ method: 'GET', url: 'https://dailies.example' + path, cf });
+const get = (path, cf) => ({ method: 'GET', url: 'https://dailies.teloone.au' + path, cf });
 
 test('/now gives the time and the zone of the connection', async () => {
   const worker = await load();

@@ -302,7 +302,12 @@
     return `Mend ${left} ${left === 1 ? 'swap' : 'swaps'} left ${left >= best ? '🟩' : '🟨'}`;
   }
 
-  const lib = { BOARDS, WEEK, SHAPES, layout, marks, solved, refusal, replay, homes, rng, shuffled, mix, dayNumber, weekdayOf, shapeAt, puzzle, daily, streak, bestStreak, gains, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is done in the fewest swaps there
+  // are, so every spare swap is left: the share card's green square.
+  const grade = (won, left, spare) => (!won ? 0 : left >= spare ? 2 : 1);
+
+  const lib = { grade, BOARDS, WEEK, SHAPES, layout, marks, solved, refusal, replay, homes, rng, shuffled, mix, dayNumber, weekdayOf, shapeAt, puzzle, daily, streak, bestStreak, gains, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.MendLib = lib;
 })(this);

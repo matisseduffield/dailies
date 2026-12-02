@@ -249,7 +249,12 @@
     return clean(g) ? `Cluey ${clock(g.ms)} · clean 🟩` : `Cluey ${clock(g.ms)} · ${helpText(g).replace(/, /g, ' · ')} 🟨`;
   }
 
-  const lib = { CHECKS, REVEALS, BLOCK, rng, dayNumber, weekdayOf, parse, rawFor, daily, blank, entryAt, label, locked, wordFull, isFull, isRight, nextGap, firstGap, stepClue, type, erase, arrow, canCheck, check, reveal, clean, helpText, clock, streak, bestStreak, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is what the game already calls
+  // clean: no check, no reveal and no wrong finish.
+  const grade = g => (!g.won ? 0 : clean(g) ? 2 : 1);
+
+  const lib = { grade, CHECKS, REVEALS, BLOCK, rng, dayNumber, weekdayOf, parse, rawFor, daily, blank, entryAt, label, locked, wordFull, isFull, isRight, nextGap, firstGap, stepClue, type, erase, arrow, canCheck, check, reveal, clean, helpText, clock, streak, bestStreak, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.ClueyLib = lib;
 })(this);

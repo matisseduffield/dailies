@@ -110,6 +110,197 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .sheet-body .about-foot { margin-top: auto; padding: 14px 0 max(30px, calc(env(safe-area-inset-bottom, 0px) + 14px)); text-align: center; font-size: .8125rem; line-height: 1.4; color: var(--faint); }
 @media (prefers-reduced-motion: reduce) { dialog.sheet.aboutpg[open] { animation: none; } }
 
+/* ---- Groups ----
+   Reached only from More: Home stays the games. A group's page and Groups are pages of
+   their own, as About is. */
+:root { --clean: #FFD034; --clean-soft: rgba(255, 208, 52, .32); }
+.aboutpg .sheet-head .more-btn { margin-left: auto; }
+.gp-note { padding: 0 6px; font-size: .875rem; line-height: 1.4; color: var(--muted); }
+/* What clean is in each game: its icon, its name, a few words */
+.cr-list { margin: 0; padding: 0; list-style: none; }
+.cr { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 52px; padding: 7px 0; }
+.cr + .cr { border-top: 1px solid var(--line); }
+.cr svg { display: block; width: 30px; height: 30px; }
+.cr b { display: block; font-size: 1rem; font-weight: 400; line-height: 1.3; }
+.sheet-body .cr p { font-size: .875rem; line-height: 1.35; color: var(--muted); }
+.cr-body { gap: 0; padding-top: 0; }
+.sheet-body .cr-lead { padding-bottom: 10px; font-size: .9375rem; line-height: 1.45; color: var(--muted); }
+/* Invite stays at the foot, at the height Start a group has on Groups (its button, then the
+   44 px line under it), clear of the home bar; the board scrolls above it */
+.gp-pin { position: sticky; bottom: 0; z-index: 1; margin: auto calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(max(14px, env(safe-area-inset-bottom, 0px)) + 46px) max(16px, env(safe-area-inset-left, 0px)); background: var(--bg); }
+.gp-invite { width: 100%; }
+/* A short screen: the list gets the room, and Invite sits lower */
+@media (max-height: 700px) { .gp-pin { padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
+/* The week: seven equal cells under each name, the day letters over them */
+.wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.wk i { display: grid; place-items: center; height: 32px; border-radius: 9px; font-size: .875rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wk .wk-out { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.wk .wk-0 { box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--muted); }
+.wk .wk-1 { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.wk .wk-2 { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.wk .wk-3 { background: color-mix(in srgb, var(--accent) 62%, transparent); color: #FFFFFF; }
+.wk .wk-4 { background: var(--accent); color: var(--on-ink); }
+.wk .wk-best { background: var(--clean); color: #1B1B1F; }
+.wk-head { padding: 10px 14px 0; }
+.wk-head i { height: 18px; font-size: .75rem; font-weight: 600; color: var(--faint); }
+.wk-head i.now { color: var(--ink); }
+.brow .wk { margin-top: 2px; }
+.gp-end { flex: none; height: max(24px, env(safe-area-inset-bottom, 0px)); }
+/* The standings: a row a person, best first: the name, the points close behind it in the
+   accent, and the ten games' own icons in Home's order under them. */
+.board { display: flex; flex-direction: column; margin: 0; padding: 6px; list-style: none; background: var(--surface); border-radius: 22px; }
+.brow { position: relative; display: grid; gap: 10px; width: 100%; margin: 0; padding: 13px 14px 15px; border-radius: 16px; color: var(--ink); text-align: left; }
+.brow + .brow::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
+.brow.me::before, .brow.me + .brow::before { content: none; }
+.brow.me { background: var(--accent-soft); }
+.brow.tap { cursor: pointer; }
+.brow.tap:active { background: var(--key); }
+@media (hover: hover) { .brow.tap:hover { background: var(--key); } }
+.brow .who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.brow .nm { min-width: 0; font-size: 1.0625rem; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .pts { flex: none; font-size: 1.0625rem; font-weight: 600; color: var(--accent); }
+/* The icons keep a size worth looking at: ten to a line where there's room, else two lines of five.
+   Faded, not played; grey with a red line under, lost; a gold line under, clean. */
+.iw { container-type: inline-size; min-width: 0; }
+.icons { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 13px 6px; }
+@container (max-width: 259px) { .icons { grid-template-columns: repeat(5, minmax(0, 34px)); gap: 14px 10px; } }
+.ic { position: relative; display: block; }
+.ic svg { display: block; width: 100%; height: auto; }
+.ic.none svg { opacity: .2; filter: grayscale(1); }
+.ic.lost svg { opacity: .55; filter: grayscale(1); }
+.ic.lost::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--neg); }
+.ic.clean::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--clean); }
+/* Today and Week: two plain words under the title, the one shown in ink */
+.gp-tabs { align-self: flex-start; gap: 18px; margin: -8px 0 -4px; padding: 0 6px; background: none; }
+.gp-tabs .tab { min-height: 44px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-size: 1.0625rem; font-weight: 500; color: var(--faint); }
+.gp-tabs .tab[aria-selected="true"] { color: var(--ink); background: none; box-shadow: none; }
+/* A person's day: a page of its own, a block a game in Home's order. Each has the game's icon,
+   its name (and Clean, if it was), how it went in the game's own words, and a small picture of
+   the play drawn from what was shared, in one family: small rounded squares, as the icon's tiles. */
+.pp-sub { padding: 0 6px; font-size: .9375rem; line-height: 1.4; color: var(--muted); }
+.pp-list { margin: 0; padding: 4px 18px; list-style: none; background: var(--surface); border-radius: 22px; }
+.pp { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 14px; padding: 15px 0; }
+.pp + .pp { border-top: 1px solid var(--line); }
+.pp > svg { display: block; width: 32px; height: 32px; }
+.pp.none > svg { opacity: .25; filter: grayscale(1); }
+.pp-top { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: 1rem; line-height: 1.3; }
+.sheet-body .pp-line { font-size: .875rem; line-height: 1.35; color: var(--pos); }
+.sheet-body .pp-line.lost { color: var(--neg); }
+.sheet-body .pp-line.none { color: var(--muted); }
+.hard-tag { flex: none; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.clean-tag { flex: none; display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--clean-soft); color: var(--ink); font-size: .75rem; font-weight: 600; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .clean-tag { background: #4A3C0C; color: #FFD45C; } }
+:root[data-theme="dark"] .clean-tag { background: #4A3C0C; color: #FFD45C; }
+:root { --p-good: #3A9D66; --p-near: #E2B12C; --p-bad: #D2554A; --p-off: #C4C6CC; --p-line: #B9BBC2; --p-block: #3A3B40; --p-l0: #4A6DE8; --p-l3: #E1803A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --p-good: #4DB77E; --p-near: #E8BD3E; --p-bad: #E0695E; --p-off: #58595D; --p-line: #5A5A5E; --p-block: #111113; } }
+:root[data-theme="dark"] { --p-good: #4DB77E; --p-near: #E8BD3E; --p-bad: #E0695E; --p-off: #58595D; --p-line: #5A5A5E; --p-block: #111113; }
+.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 10px; }
+.pic i { display: block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--p-line); font-style: normal; }
+.pic i.g, .pic i.n, .pic i.b, .pic i.o, .pic i.k, .pic i[class^="l"] { box-shadow: none; }
+.pic i.g { background: var(--p-good); }
+.pic i.n { background: var(--p-near); }
+.pic i.b { background: var(--p-bad); }
+.pic i.o { background: var(--p-off); }
+.pic i.k { background: var(--p-block); }
+.pic i.l0 { background: var(--p-l0); }
+.pic i.l1 { background: var(--p-good); }
+.pic i.l2 { background: var(--p-near); }
+.pic i.l3 { background: var(--p-l3); }
+.pic i.f { opacity: .45; }
+/* par, or the fewest there are: a short upright rule after that many */
+.pic .par { width: 2px; height: 18px; margin: 0 3px; border-radius: 1px; background: var(--muted); }
+.pic.grid { display: grid; grid-template-columns: repeat(var(--cols), 12px); }
+.pic.cl { gap: 2px; }
+.pic.cl i { width: 9px; height: 9px; border-radius: 2px; }
+.pic.rows { display: grid; gap: 4px; }
+.pic.rows .pic { margin: 0; }
+.pic.cards i { width: 11px; height: 17px; }
+.pic i.op { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; box-shadow: none; background: var(--p-l0); color: #FFFFFF; font-size: .8125rem; font-weight: 600; line-height: 1; }
+.pic.chain { gap: 0; }
+.pic.chain i.end { width: 10px; height: 10px; border-radius: 2px; box-shadow: none; background: var(--p-block); }
+.pic.chain i.end.f { opacity: .25; }
+.pic.chain i.d { width: 11px; height: 11px; border-radius: 50%; }
+.pic.chain .ln { width: 7px; height: 2px; background: var(--line-strong); }
+.pic .meter { position: relative; width: 168px; height: 8px; border-radius: 4px; background: var(--line); }
+.pic .meter b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--p-good); }
+.pic .meter b.n { background: var(--p-near); }
+.pic .meter b.b { background: var(--p-bad); }
+.pic .meter .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); }
+/* Its other things, behind the dots at the top: the More panel, beside its button */
+.aboutpg > .menu { top: calc(58px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto; margin: 0; }
+.menu-row.armed span { color: var(--neg); }
+
+/* Groups: your groups as cards, and the two ways in at the foot, as Muster's welcome has them.
+   A card holds the group's day: its name, where you stand today, then the ten games' icons in
+   Home's order, in colour where someone in the group has finished it today and faded where
+   nobody has, with how many have under each; then who leads. */
+/* No group yet: a welcome, as Muster's: the Dailies mark large on a flat tint, a short title and one line, centred */
+.gs-welcome { display: grid; justify-items: center; gap: 10px; margin: auto 0; padding: 24px 12px; text-align: center; }
+.gs-mark { display: grid; place-items: center; width: 148px; height: 148px; margin-bottom: 14px; border-radius: 50%; background: var(--accent-soft); }
+.gs-mark svg { display: block; width: 96px; height: 96px; }
+.sheet-body .gs-title { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
+.sheet-body .gs-line { max-width: 300px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
+.sheet-body .gs-key { padding: 0 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); }
+/* A group this phone is no longer in, said once */
+.gs-lost { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; background: var(--surface); border-radius: 18px; }
+.sheet-body .gs-lost p { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.4; }
+.gs-lost .icon-btn { flex: none; background: none; box-shadow: none; }
+.gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
+.gcard:active { background: var(--key); }
+@media (hover: hover) { .gcard:hover { background: var(--key); } }
+.gc-name { min-width: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-stand { font-size: .9375rem; line-height: 1.35; color: var(--muted); }
+.gc-stand b { margin-right: 6px; font-weight: 600; color: var(--accent); }
+.gc-games { container-type: inline-size; min-width: 0; margin-top: 10px; }
+.gc-games > span { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); justify-content: space-between; gap: 8px 4px; }
+@container (max-width: 259px) { .gc-games > span { grid-template-columns: repeat(5, minmax(0, 34px)); justify-content: start; gap: 8px 14px; } }
+.gcg { display: grid; justify-items: center; gap: 3px; }
+.gcg svg { display: block; width: 100%; height: auto; }
+.gcg.none svg { opacity: .2; filter: grayscale(1); }
+.gcg small { min-height: 1.2em; font-size: .75rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.gc-lead { margin-top: 8px; font-size: .9375rem; line-height: 1.35; }
+.gs-foot { display: grid; justify-items: center; gap: 2px; margin-top: auto; padding: 16px 0 max(14px, env(safe-area-inset-bottom, 0px)); }
+.gs-foot .btn { width: 100%; }
+.gs-link { min-height: 44px; padding: 0 16px; background: none; border: 0; color: var(--accent); font-size: .9375rem; font-weight: 500; }
+.sheet-body .gs-max { font-size: .9375rem; line-height: 1.4; color: var(--muted); text-align: center; }
+.gs-wait { padding: 4px 6px; text-align: center; font-size: .9375rem; color: var(--muted); }
+/* Starting and joining: one question, a big field on a blue line, and the button under it */
+.sheet-body .ask { margin-top: 30px; font-size: 1.375rem; font-weight: 500; line-height: 1.3; text-align: center; }
+.sheet-body .kick { margin-top: 30px; font-size: .9375rem; color: var(--muted); text-align: center; }
+.sheet-body .kick + .ask { margin-top: 4px; }
+.sheet-body .count { margin: 6px 0 16px; font-size: .9375rem; color: var(--muted); text-align: center; }
+.big { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.big input { width: 100%; height: 60px; padding: 0; background: none; border: 0; border-radius: 0; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 2rem; font-weight: 500; letter-spacing: -.01em; text-align: center; text-overflow: ellipsis; }
+.big input::placeholder { color: var(--faint); opacity: 1; }
+.big::after { content: ""; width: 160px; height: 3px; border-radius: 2px; background: var(--accent); transition: width .2s ease; }
+.big:focus-within::after { width: 220px; }
+/* A code: four tiles, and typing goes into one field laid over them */
+.code-in { position: relative; display: block; margin-top: 14px; }
+.code-in input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.ctiles { display: flex; justify-content: center; gap: 10px; }
+.ctiles i { flex: 0 1 64px; display: grid; place-items: center; min-width: 0; height: 74px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 2rem; font-style: normal; font-weight: 600; }
+.code-in:focus-within .ctiles i.at { box-shadow: inset 0 0 0 2px var(--accent); }
+.gs-go { width: 100%; margin-top: 22px; }
+.sheet-body .bad { font-size: .9375rem; line-height: 1.4; color: var(--neg); text-align: center; }
+.sheet-body .bad:empty { display: none; }
+
+/* Invite, and naming: sheets from the foot of the screen, as the games' are */
+.inv-body { justify-items: center; padding-top: 14px; }
+.inv-body .ctiles { width: 100%; }
+.sheet-body .inv-link { font-size: .9375rem; color: var(--muted); user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; text-align: center; }
+.inv-body .btn, .name-body .btn, .agree-body .btn, .hid-body .btn { width: 100%; }
+/* Before a first group: what is shared and what isn't allowed, in a few plain lines */
+.agree-body { padding-top: 6px; }
+.sheet-body .agree-body p, .agree-body p { font-size: .9375rem; line-height: 1.45; color: var(--muted); }
+.agree-body a { display: inline-block; margin: -12px 0; padding: 12px 0; color: var(--accent); font-weight: 500; text-decoration: none; }
+/* No mail app took the report: the address, to copy */
+.sheet-body .mail-addr { font-size: 1.0625rem; font-weight: 500; text-align: center; user-select: all; -webkit-user-select: all; }
+.mail-body .btn { width: 100%; }
+.name-body input { width: 100%; height: 54px; padding: 0 18px; background: var(--bg); border: 0; border-radius: 16px; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1.0625rem; }
+.name-body input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (prefers-reduced-motion: reduce) { .big::after { transition: none; } }
+
 /* ios:cut */
 /* App update (Android app only) */
 .update { display: grid; gap: 14px; margin-top: 8px; padding: 20px; background: var(--surface); border-radius: 24px; }
@@ -140,6 +331,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   <div class="menu" id="menu" role="menu" hidden>
     <button class="menu-row" id="shareAll" type="button" role="menuitem" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 13v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V13"/></svg><span id="shareLabel">Share today</span></button>
     <button class="menu-row" id="remindToggle" type="button" role="menuitemcheckbox" aria-checked="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4.5 1.6 6 2 6.5H4c.4-.5 2-2 2-6.5ZM10 20a2.2 2.2 0 0 0 4 0"/></svg><span id="remindText">Remind me at 6 pm</span><svg class="tick" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg></button>
+    <button class="menu-row" id="groupsRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6c2.1.9 3.5 3.1 3.5 5.9"/></svg><span>Groups</span></button>
     <button class="menu-row" id="version" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.7" r=".5" fill="currentColor"/></svg><span id="versionLabel">About</span></button>
   </div>
 
@@ -200,8 +392,137 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </div>
 </dialog>
 
+<!-- Groups: yours, and starting or joining one. Each step draws its own body (groupsBody). -->
+<dialog class="sheet aboutpg" id="groupsSheet" aria-labelledby="groupsTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" type="button" id="groupsBack" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
+    <h2 id="groupsTitle" tabindex="-1" autofocus>Groups</h2>
+  </div>
+  <div class="sheet-body" id="groupsBody"></div>
+</dialog>
+
+<!-- A group: today's places, or the week's -->
+<dialog class="sheet aboutpg" id="groupPage" aria-labelledby="groupTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" type="button" data-close aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
+    <h2 id="groupTitle" tabindex="-1" autofocus></h2>
+    <button class="icon-btn more-btn" id="groupMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="groupMenu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="3.6" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="10" cy="16.4" r="1.7"/></svg></button>
+  </div>
+  <div class="menu" id="groupMenu" role="menu" hidden>
+    <button class="menu-row" id="rulesRow" type="button" role="menuitem" aria-haspopup="dialog"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1" fill="currentColor"/></svg><span>How scoring works</span></button>
+    <button class="menu-row" id="renameRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"/></svg><span>Rename group</span></button>
+    <button class="menu-row" id="meRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c0-4 3.4-7 7.5-7s7.5 3 7.5 7"/></svg><span>Change my name</span></button>
+    <button class="menu-row" id="leaveRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16.5 5.5 12 10 7.5M5.5 12H15"/></svg><span id="leaveLabel">Leave group</span></button>
+    <button class="menu-row" id="reportRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/></svg><span id="reportLabel">Report group</span></button>
+    <button class="menu-row" id="hiddenRow" type="button" role="menuitem" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg><span>Hidden people</span></button>
+  </div>
+  <div class="sheet-body">
+    <div class="tabs gp-tabs" role="tablist" aria-label="Show">
+      <button class="tab" id="tabToday" type="button" role="tab" aria-selected="true">Today</button>
+      <button class="tab" id="tabWeek" type="button" role="tab" aria-selected="false">Week</button>
+    </div>
+    <p class="gp-note" id="groupNote" role="status" hidden></p>
+    <ol class="board" id="groupList"></ol>
+    <div class="gp-pin"><button class="btn btn-secondary gp-invite" id="inviteBtn" type="button">Invite</button></div>
+  </div>
+</dialog>
+
+<!-- Invite: the group's code, and its link to send -->
+<dialog class="sheet" id="inviteSheet" aria-labelledby="inviteTitle">
+  <div class="sheet-head">
+    <h2 id="inviteTitle" tabindex="-1" autofocus>Invite</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body inv-body">
+    <div class="ctiles" id="inviteTiles" role="img"></div>
+    <p class="inv-link" id="inviteLink"></p>
+    <button class="btn btn-primary" id="inviteShare" type="button"><span id="inviteShareLabel">Share link</span></button>
+    <button class="btn btn-secondary" id="inviteNew" type="button">New code</button>
+  </div>
+</dialog>
+
+<!-- Once, before a first group: what is shared, what isn't allowed, and the terms -->
+<dialog class="sheet" id="agreeSheet" aria-labelledby="agreeTitle">
+  <div class="sheet-head">
+    <h2 id="agreeTitle" tabindex="-1" autofocus>Playing in a group</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body agree-body">
+    <p>The people in a group see your name and how each game went.</p>
+    <p>Names must not be offensive or abusive. People and groups can be reported, and we remove groups and people who break these rules.</p>
+    <p>By agreeing you accept the <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a> and the <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a>.</p>
+    <button class="btn btn-primary" id="agreeBtn" type="button">Agree</button>
+  </div>
+</dialog>
+
+<!-- People this phone has hidden in the group shown, each to show again -->
+<dialog class="sheet" id="hiddenSheet" aria-labelledby="hiddenTitle">
+  <div class="sheet-head">
+    <h2 id="hiddenTitle" tabindex="-1" autofocus>Hidden people</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body hid-body" id="hiddenList"></div>
+</dialog>
+
+<!-- A report's email that no mail app on the phone took: the address, to copy -->
+<dialog class="sheet" id="mailSheet" aria-labelledby="mailTitle">
+  <div class="sheet-head">
+    <h2 id="mailTitle" tabindex="-1" autofocus>No mail app</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body mail-body">
+    <p class="mail-addr">support@teloone.au</p>
+    <button class="btn btn-primary" id="mailCopy" type="button"><span id="mailCopyLabel">Copy address</span></button>
+  </div>
+</dialog>
+
+<!-- A new name, for the group or for you in it -->
+<dialog class="sheet" id="nameSheet" aria-labelledby="nameTitle">
+  <div class="sheet-head">
+    <h2 id="nameTitle" tabindex="-1" autofocus></h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <form class="sheet-body name-body" id="nameForm" autocomplete="off">
+    <input type="text" id="nameInput" required autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <p class="bad" id="nameBad" role="alert"></p>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </form>
+</dialog>
+
+<!-- What a clean solve is, game by game -->
+<dialog class="sheet" id="rulesSheet" aria-labelledby="rulesTitle">
+  <div class="sheet-head">
+    <h2 id="rulesTitle" tabindex="-1" autofocus>How scoring works</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body cr-body">
+    <p class="cr-lead">A point for each puzzle solved, two for a clean solve. A clean solve has a gold line under its icon; a lost game a red one. In the week, gold marks the best score of each day.</p>
+    <ol class="cr-list" id="rulesList"></ol>
+  </div>
+</dialog>
+
+<!-- One person's day: a block a game, with a picture of how it went -->
+<dialog class="sheet aboutpg" id="personPage" aria-labelledby="personTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" type="button" data-close aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
+    <h2 id="personTitle" tabindex="-1" autofocus></h2>
+    <button class="icon-btn more-btn" id="personMore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" aria-controls="personMenu" hidden><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="3.6" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="10" cy="16.4" r="1.7"/></svg></button>
+  </div>
+  <div class="menu" id="personMenu" role="menu" hidden>
+    <button class="menu-row" id="hideRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12s3-6 8.5-6 8.5 6 8.5 6-3 6-8.5 6-8.5-6-8.5-6Z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg><span>Hide</span></button>
+    <button class="menu-row" id="reportPersonRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11"/></svg><span id="reportPersonLabel">Report</span></button>
+    <button class="menu-row" id="removeRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.8"/><path d="M3 20c0-4 3.1-7 7-7s7 3 7 7M15.5 9h6"/></svg><span id="removeLabel">Remove from group</span></button>
+  </div>
+  <div class="sheet-body">
+    <p class="pp-sub" id="personSub"></p>
+    <ol class="pp-list" id="personList"></ol>
+    <div class="gp-end"></div>
+  </div>
+</dialog>
+
 <script src="clock.js?v=4"></script>
 <script src="today.js?v=5"></script>
+<script src="groups.js?v=2"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
@@ -282,6 +603,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('progress').replaceChildren(el('b', '', all ? 'All done' : `${done} of ${GAMES.length}`), all ? '' : ' played');
     $('shareAll').disabled = !done;
     drawDays(now, done);
+    sendResults();
   }
   // The record beside the day: the last week, a dot each.
   const DAYS = 7;
@@ -420,6 +742,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
         if (m.notifications) store.set('remindWanted', false);
         showRemind();
       }
+      // A report's email that no mail app took
+      if (m.type === 'noMail') openNoMail();
       if (m.type === 'notifications') {
         if (m.allowed) store.set('remind', true);
         store.set('remindWanted', !m.allowed);
@@ -463,8 +787,19 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   /* ios:cut */
   // Android Back closes the sheet, as it does a game's.
   /* ios:end */
-  const tellBack = () => toApp({ type: 'back', enabled: about.open });
-  window.ladderBack = () => { if (!about.open) return false; about.close(); return true; };
+  const tellBack = () => toApp({ type: 'back', enabled: !!document.querySelector('dialog[open]') });
+  // The top one goes: a panel, a sheet over a page, a step of Groups, then the page.
+  window.ladderBack = () => {
+    if (!$('groupMenu').hidden) { showGroupMenu(false); return true; }
+    if (!$('personMenu').hidden) { showPersonMenu(false); return true; }
+    for (const d of [rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, about]) {
+      if (!d.open) continue;
+      if (d === gsheet && groupsBack()) return true;
+      d.close();
+      return true;
+    }
+    return false;
+  };
   const openAbout = () => { if (!about.open) about.showModal(); tellBack(); };
   $('version').addEventListener('click', () => { showMenu(false); openAbout(); });
 
@@ -510,8 +845,644 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     showRemind();
   });
 
+  // ---- Groups (groups.js has the scoring and talks to the server; this draws them) ----
+  // Reached from More only: Home never draws or fetches anything about groups. It only
+  // sends this phone's finished games, quietly, when the page is shown.
+  const G = window.Groups;
+  const page = $('groupPage'), gsheet = $('groupsSheet'), invite = $('inviteSheet'), nameSheet = $('nameSheet'), person = $('personPage'), rules = $('rulesSheet');
+  const agreeSheet = $('agreeSheet'), hiddenSheet = $('hiddenSheet');
+  const todayKey = () => G.keyFor(Clock.now());
+  const myResults = () => G.dayResults(GAMES.map(g => store.get(g.id)), lostIt);
+  const people = n => (n === 1 ? '1 person' : `${n} people`);
+  const iconOf = g => `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">${g.icon}</svg>`;
+  const pointsWord = n => (n === 1 ? '1 point' : `${n} points`);
+
+  let sent = 0;
+  function sendResults() {
+    if (!G.list().length || Date.now() - sent < 15000) return Promise.resolve();
+    sent = Date.now();
+    return G.send(myResults(), todayKey());
+  }
+
+  // The board last seen, with this phone's own results in it straight away, sent or not.
+  function boardOf(g) {
+    const b = g.board || { members: [], days: {} };
+    const me = { id: g.me.id, name: G.myName() || 'You' };
+    const members = b.members.some(m => m.id === me.id) ? b.members : [...b.members, me];
+    const days = { ...b.days };
+    for (const [day, results] of Object.entries(myResults())) {
+      if (g.since && day < g.since) continue;
+      days[day] = { ...days[day], [me.id]: G.merge(days[day] && days[day][me.id], results) };
+    }
+    return { ...b, members, days };
+  }
+  const myNameIn = g => (boardOf(g).members.find(m => m.id === g.me.id) || {}).name || '';
+
+  // ---- a group's page ----
+  let shown = '', tab = 'today', note = '';
+  function openGroup(id) {
+    shown = id; tab = 'today'; note = '';
+    showGroupMenu(false);
+    drawGroup();
+    if (!page.open) page.showModal();
+    tellBack();
+    sent = 0;
+    sendResults().then(() => G.read(id, todayKey())).then(got => {
+      if (!page.open || shown !== id) return;
+      if (got === 'gone') { page.close(); return openGroups('list'); }
+      note = got === 'net' ? "Can't connect. These are the last results seen." : got === 'many' ? 'Busy just now. Try again shortly.' : '';
+      drawGroup();
+    });
+  }
+  // A person's row: their name, their points close behind it, and the ten games' icons
+  // under. The week has "4 days played" where the icons go. A tap on a day's row opens it.
+  // A day's ten icons in Home's order: faded not played, a red line under lost, gold under clean.
+  function gameIcons(results) {
+    const body = el('span', 'iw'), icons = el('span', 'icons');
+    icons.setAttribute('aria-hidden', 'true');
+    for (const game of GAMES) {
+      const res = results[game.id], ic = el('span', `ic ${!res ? 'none' : res.g === 0 ? 'lost' : res.g === 2 ? 'clean' : ''}`);
+      ic.innerHTML = iconOf(game);
+      icons.append(ic);
+    }
+    body.append(icons);
+    return body;
+  }
+  // The week as seven days: a cell a day with its points, tinted in the accent in four steps
+  // by how many, gold for the best score in the group that day, an outline for a day not
+  // played, and nothing for a day still to come or before they joined.
+  const weekCells = r => {
+    const box = el('span', 'wk');
+    box.setAttribute('aria-hidden', 'true');
+    for (const d of r.week) box.append(!d ? el('i', 'wk-none') : !d.played ? el('i', 'wk-out') : el('i', d.best ? 'wk-best' : `wk-${Math.min(4, Math.ceil(d.points / 5))}`, d.points));
+    return box;
+  };
+  // The day letters over the cells, today's in ink
+  function weekHead(key) {
+    const li = el('li', 'wk-head'), box = el('span', 'wk'), at = G.weekKeys(key).indexOf(key);
+    li.setAttribute('aria-hidden', 'true');
+    'MTWTFSS'.split('').forEach((c, i) => box.append(el('i', i === at ? 'now' : '', c)));
+    li.append(box);
+    return li;
+  }
+  // A person's week in words, for a screen reader: each day so far, its points or not played.
+  const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const weekWords = r => r.week.map((d, i) => d && `${DAY_NAMES[i]} ${d.played ? d.points : 'not played'}${d.best ? ', best that day' : ''}`).filter(Boolean).join(', ');
+  function personRow(r, today) {
+    const row = el('li', r.me ? 'brow me' : 'brow');
+    const who = el('span', 'who');
+    who.append(el('span', 'nm', r.name), el('span', 'pts', r.points));
+    const body = today ? gameIcons(r.results) : weekCells(r);
+    row.append(who, body);
+    // Said, as the order and the pictures can't be
+    const said = `${G.ordinal(r.place)}${r.tied ? ', level' : ''}${r.me ? ', you' : ''}, ${pointsWord(r.points)}`;
+    row.append(el('span', 'sr', today ? `, ${said}: ${G.daySummary(r.results)}` : `, ${said}: ${weekWords(r)}`));
+    if (today) {
+      row.classList.add('tap');
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.addEventListener('click', () => openPerson(r));
+      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPerson(r); } });
+    }
+    return row;
+  }
+  function drawGroup() {
+    const g = G.find(shown);
+    if (!g) return page.close();
+    const key = todayKey(), b = boardOf(g), today = tab === 'today';
+    $('groupTitle').textContent = g.name;
+    $('tabToday').setAttribute('aria-selected', today);
+    $('tabWeek').setAttribute('aria-selected', !today);
+    $('groupNote').textContent = note;
+    $('groupNote').hidden = !note;
+    const rows = today ? G.dayBoard(b, g.me.id, key, G.hiddenIds()) : G.weekBoard(b, g.me.id, key, G.hiddenIds());
+    $('groupList').replaceChildren(...(today ? [] : [weekHead(key)]), ...rows.map(r => personRow(r, today)));
+  }
+  // The people this phone has hidden in the group shown.
+  const hiddenHere = () => G.hidden().filter(h => h.group === shown);
+  for (const [id, which] of [['tabToday', 'today'], ['tabWeek', 'week']]) $(id).addEventListener('click', () => { tab = which; drawGroup(); });
+
+  // ---- a person's day ----
+  // A small picture of a game as it was played, drawn from the string the game shared
+  // (groups.js says what each letter means). Nothing that isn't there is drawn; no letters,
+  // words or numbers of the puzzle. Null when there is no picture.
+  const OPS = { '+': '+', '-': '−', x: '×', '/': '÷' };
+  function picture(game, r) {
+    if (!r || typeof r.v !== 'string') return null;
+    const v = r.v, box = el('div', 'pic');
+    const sq = (cls, text) => el('i', cls, text);
+    // The par mark goes after the par-th one, when there were more
+    const upTo = (i, p) => { if (i + 1 === p && v.length > p) box.append(el('span', 'par')); };
+    const grid = cols => { box.classList.add('grid'); box.style.setProperty('--cols', cols); };
+    if (game === 'slugle') [...v].forEach((c, i) => { box.append(sq(c === 's' && i < r.p ? 'g' : 'n')); upTo(i, r.p); });
+    else if (game === 'hunch') { grid(5); for (const c of v) box.append(sq(['o', 'n', 'g'][c])); }
+    else if (game === 'sorted') for (const c of v) box.append(sq(c === 'x' ? 'b' : `l${c}`));
+    else if (game === 'reach') { if (!v) return null; [...v].forEach((c, i) => { box.append(sq('op', OPS[c])); upTo(i, r.p); }); }
+    else if (game === 'cluey') { grid(Math.sqrt(v.length)); box.classList.add('cl'); for (const c of v) box.append(sq(c === '#' ? 'k' : c === 'r' ? 'b' : c === 'c' ? 'n' : r.w ? 'g' : 'o')); }
+    else if (game === 'mend') { grid(8); for (const c of v) box.append(sq(['', 'n', 'g'][c])); for (let i = v.length; i < r.a; i++) box.append(sq('f')); }
+    else if (game === 'dated') { box.classList.add('cards'); for (const c of v) box.append(sq(c === '1' ? 'g' : 'b')); }
+    else if (game === 'overland') {
+      box.classList.add('chain');
+      box.append(sq('end'));
+      for (const c of v) box.append(el('span', 'ln'), sq(`d ${['b', 'n', 'g'][c]}`));
+      box.append(el('span', 'ln'), sq(r.w ? 'end' : 'end f'));
+    } else if (game === 'splice') {
+      box.classList.add('rows');
+      for (const row of v.split('|')) { const line = el('div', 'pic'); for (const c of row) line.append(sq(c === '1' ? 'g' : '')); box.append(line); }
+    } else if (game === 'shunt') {
+      const meter = el('span', 'meter'), scale = Math.max(r.n, r.p) * 1.25, fill = el('b', !r.w ? 'b' : r.n <= r.p ? '' : 'n'), tick = el('span', 'tick');
+      fill.style.width = `${Math.min(100, (r.n / scale) * 100)}%`;
+      tick.style.left = `${(r.p / scale) * 100}%`;
+      meter.append(fill, tick);
+      box.append(meter);
+    } else return null;
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', G.describe(game, r));
+    return box;
+  }
+  // Their day, a block a game. Until you have finished a game today, theirs is only Solved,
+  // Clean or Lost: a line or a pattern of guesses can give a puzzle away. The whole of it
+  // appears once you have. (The server holds it back too.)
+  let them = null;
+  function openPerson(r) {
+    const mine = myResults()[todayKey()] || {};
+    them = r;
+    note = '';
+    showPersonMenu(false);
+    $('personMore').hidden = !!r.me;
+    // Only the group's keeper may remove someone; everyone may hide and report.
+    $('removeRow').hidden = !G.isKeeper(G.find(shown));
+    $('personTitle').textContent = r.me ? `${r.name} (you)` : r.name;
+    $('personSub').textContent = `${pointsWord(r.points)} · ${r.played} of ${GAMES.length} played`;
+    $('personList').replaceChildren(...GAMES.map(game => {
+      const res = G.seen(game.id, r.results[game.id] || null, mine, r.me), li = el('li', res ? 'pp' : 'pp none');
+      li.innerHTML = iconOf(game);
+      const words = el('div'), top = el('div', 'pp-top'), whole = res && Object.keys(res).length > 1;
+      top.append(el('span', '', game.name));
+      // Clean is said once: beside the name of a whole result, or as the line itself.
+      if (whole && res.g === 2) top.append(el('span', 'clean-tag', 'Clean'));
+      if (whole && res.v === 'h') top.append(el('span', 'hard-tag', 'Hard'));
+      words.append(top, el('p', `pp-line${!res ? ' none' : res.g === 0 ? ' lost' : ''}`, G.lineOf(game.id, res)));
+      const pic = whole ? picture(game.id, res) : null;
+      if (pic) words.append(pic);
+      li.append(words);
+      return li;
+    }));
+    if (!person.open) person.showModal();
+    person.scrollTop = 0;
+    tellBack();
+  }
+  person.addEventListener('click', e => {
+    if (!$('personMenu').hidden && !e.target.closest('#personMenu, #personMore')) { showPersonMenu(false); e.stopPropagation(); return; }
+    if (e.target.closest('[data-close]')) person.close();
+  });
+  // Their other things: hide them, report them, remove them from the group. Report and
+  // remove each ask for a second tap, so a slip sends nothing.
+  let armed = '';
+  function showPersonMenu(on) {
+    $('personMenu').hidden = !on;
+    $('personMore').setAttribute('aria-expanded', on);
+    armed = '';
+    $('reportPersonLabel').textContent = 'Report';
+    $('removeLabel').textContent = 'Remove from group';
+    for (const id of ['reportPersonRow', 'removeRow']) $(id).classList.remove('armed');
+  }
+  const arm = (what, row, label, words) => {
+    if (armed === what) return true;
+    armed = what;
+    $(label).textContent = words;
+    $(row).classList.add('armed');
+    return false;
+  };
+  $('personMore').addEventListener('click', () => showPersonMenu($('personMenu').hidden));
+  // Hidden: their row goes from every board on this phone, until shown again from the group's menu.
+  function hideThem() {
+    G.hide(them, shown);
+    person.close();
+    drawGroup();
+  }
+  $('hideRow').addEventListener('click', hideThem);
+  // A report is kept on the server and sent to us by email, naming the group by its id and
+  // the person by their name as shown here; then they are hidden for you.
+  $('reportPersonRow').addEventListener('click', () => {
+    if (!arm('report', 'reportPersonRow', 'reportPersonLabel', 'Tap again to report')) return;
+    const g = G.find(shown);
+    sendReport('Report someone in a Dailies group', `Group: ${g.name} (${g.id})\nPerson: ${them.name}\n\nWhat's wrong: `);
+    G.report(g, them.id);
+    note = 'Reported. Thank you.';
+    hideThem();
+  });
+  $('removeRow').addEventListener('click', async () => {
+    if (!arm('remove', 'removeRow', 'removeLabel', 'Tap again to remove')) return;
+    const r = await G.remove(G.find(shown), them.id);
+    if (!r.ok) { $('removeLabel').textContent = "Can't connect. Try again later"; armed = ''; return; }
+    person.close();
+    G.read(shown, todayKey()).then(got => { if (!page.open) return; if (got === 'gone') { page.close(); return openGroups('list'); } drawGroup(); });
+  });
+  // How scoring works, first in the group's menu: the rule once, then what clean is in each
+  // game, from the same rules the grades come from (groups.js)
+  $('rulesRow').addEventListener('click', () => {
+    showGroupMenu(false);
+    $('rulesList').replaceChildren(...GAMES.map(game => {
+      const li = el('li', 'cr'), words = el('span');
+      li.innerHTML = iconOf(game);
+      words.append(el('b', '', game.name), el('p', '', G.SPEC[game.id].rule));
+      li.append(words);
+      return li;
+    }));
+    rules.showModal();
+    tellBack();
+  });
+  rules.addEventListener('click', e => { if (e.target === rules || e.target.closest('[data-close]')) rules.close(); });
+  rules.addEventListener('close', tellBack);
+  person.addEventListener('close', tellBack);
+
+  // Its other things: rename it, change your name, leave, report.
+  let leaving = false;
+  let reporting = false;
+  function showGroupMenu(on) {
+    $('groupMenu').hidden = !on;
+    $('groupMore').setAttribute('aria-expanded', on);
+    leaving = false; reporting = false;
+    $('leaveLabel').textContent = 'Leave group';
+    $('reportLabel').textContent = 'Report group';
+    for (const id of ['leaveRow', 'reportRow']) $(id).classList.remove('armed');
+    $('hiddenRow').hidden = !hiddenHere().length;
+  }
+  $('groupMore').addEventListener('click', () => showGroupMenu($('groupMenu').hidden));
+  page.addEventListener('click', e => {
+    if (!$('groupMenu').hidden && !e.target.closest('#groupMenu, #groupMore')) { showGroupMenu(false); e.stopPropagation(); return; }
+    if (e.target.closest('[data-close]')) page.close();
+  });
+  page.addEventListener('close', () => { showGroupMenu(false); tellBack(); });
+  $('inviteBtn').addEventListener('click', openInvite);
+  $('renameRow').addEventListener('click', () => askName('group'));
+  $('meRow').addEventListener('click', () => askName('me'));
+  $('leaveRow').addEventListener('click', async () => {
+    // Twice, so a slip doesn't lose your place
+    if (!leaving) { leaving = true; $('leaveLabel').textContent = 'Tap again: leave and erase my results'; $('leaveRow').classList.add('armed'); return; }
+    const g = G.find(shown), r = await G.leave(g);
+    showGroupMenu(false);
+    if (!r.ok) { note = "Can't leave without a connection."; return drawGroup(); }
+    page.close();
+  });
+  $('reportRow').addEventListener('click', () => {
+    if (!reporting) { reporting = true; $('reportLabel').textContent = 'Tap again to report'; $('reportRow').classList.add('armed'); return; }
+    const g = G.find(shown);
+    sendReport('Report a Dailies group', `Group: ${g.name} (${g.id})\n\nWhat's wrong: `);
+    G.report(g);
+    $('reportRow').classList.remove('armed');
+    $('reportLabel').textContent = 'Reported. Thank you';
+    setTimeout(() => showGroupMenu(false), 1600);
+  });
+  // Reports reach us by email, as Muster's do. If no mail app takes it, the app says so
+  // (noMail) and the address is shown to copy.
+  const SUPPORT = 'support@teloone.au';
+  const sendReport = (subject, body) => { location.href = `mailto:${SUPPORT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; };
+  const mailSheet = $('mailSheet');
+  function openNoMail() {
+    $('mailCopyLabel').textContent = 'Copy address';
+    if (!mailSheet.open) mailSheet.showModal();
+    tellBack();
+  }
+  $('mailCopy').addEventListener('click', () => {
+    toApp({ type: 'copy', text: SUPPORT });
+    $('mailCopyLabel').textContent = 'Address copied';
+  });
+  // Hidden people, each with a way to show them again.
+  function drawHidden() {
+    const here = hiddenHere();
+    if (!here.length) { if (hiddenSheet.open) hiddenSheet.close(); return drawGroup(); }
+    $('hiddenList').replaceChildren(...here.map(h => {
+      const b = el('button', 'btn btn-secondary', `Show ${h.name}`);
+      b.type = 'button';
+      b.addEventListener('click', () => { G.unhide(h.id); drawHidden(); drawGroup(); });
+      return b;
+    }));
+  }
+  $('hiddenRow').addEventListener('click', () => {
+    showGroupMenu(false);
+    drawHidden();
+    hiddenSheet.showModal();
+    tellBack();
+  });
+
+  // A new name
+  let naming = '';
+  function askName(kind) {
+    const g = G.find(shown), group = kind === 'group';
+    showGroupMenu(false);
+    naming = kind;
+    $('nameTitle').textContent = group ? 'Rename group' : 'Change my name';
+    $('nameInput').maxLength = group ? G.GROUP_MAX : G.NAME_MAX;
+    $('nameInput').setAttribute('aria-label', group ? 'Group name' : 'Your name');
+    $('nameInput').value = group ? g.name : myNameIn(g);
+    $('nameBad').textContent = '';
+    nameSheet.showModal();
+    tellBack();
+  }
+  $('nameForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = G.find(shown), v = G.cleanName($('nameInput').value, naming === 'group' ? G.GROUP_MAX : G.NAME_MAX);
+    if (!g || !v) return;
+    const r = naming === 'group' ? await G.rename(g, v) : await G.renameMe(g, v);
+    if (!r.ok) { $('nameBad').textContent = r.why === 'name' ? "That name can't be used." : r.why === 'many' ? 'Too many changes. Try again shortly.' : "Can't connect. Try again when you're online."; return; }
+    nameSheet.close();
+    drawGroup();
+    G.read(shown, todayKey()).then(() => { if (page.open) drawGroup(); });
+  });
+
+  // Invite: the group's code and the link to send. A code lasts a week from when it was
+  // made; once it has ended a new one comes here, and New code ends it at once.
+  let inviteCode = '';
+  async function openInvite() {
+    const g = G.find(shown), kept = g.code && g.until > Date.now() ? g.code : '';
+    drawInvite(kept);
+    invite.showModal();
+    tellBack();
+    const r = await G.code(g);
+    if (r.ok) drawInvite(r.code); else if (!kept) drawInvite('', true);
+  }
+  $('inviteNew').addEventListener('click', async () => {
+    $('inviteNew').disabled = true;
+    const r = await G.code(G.find(shown), true);
+    $('inviteNew').disabled = false;
+    if (r.ok) drawInvite(r.code); else $('inviteLink').textContent = "Can't get a code without a connection.";
+  });
+  function drawInvite(code, failed) {
+    inviteCode = code;
+    $('inviteTiles').replaceChildren(...[0, 1, 2, 3].map(i => el('i', '', code[i] || '')));
+    $('inviteTiles').setAttribute('aria-label', code ? `The code is ${code.split('').join(' ')}` : 'No code yet');
+    $('inviteLink').textContent = code ? G.inviteLink(code).replace('https://', '') : failed ? "Can't get a code without a connection." : '';
+    $('inviteShare').disabled = !code;
+  }
+  $('inviteShare').addEventListener('click', () => {
+    const g = G.find(shown);
+    if (!g || !inviteCode) return;
+    const text = `Join ${g.name} on Dailies: ${G.inviteLink(inviteCode)}, or enter the code ${inviteCode} in Dailies.`;
+    /* ios:cut */ if (window.ladderApp) { /* ios:end */ return toApp({ type: 'share', title: 'Dailies', text }); /* ios:cut */ }
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    navigator.clipboard.writeText(text).then(() => {
+      $('inviteShareLabel').textContent = 'Copied';
+      setTimeout(() => { $('inviteShareLabel').textContent = 'Share link'; }, 1400);
+    }, () => {});
+    /* ios:end */
+  });
+  for (const d of [invite, nameSheet, agreeSheet, hiddenSheet, mailSheet]) {
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    d.addEventListener('close', tellBack);
+  }
+
+  // ---- Groups: yours, and the ways into one ----
+  // Steps: list, me (your name), name (the group's), code, join.
+  const gs = { view: 'list', me: '', name: '', code: '', found: null, linked: false };
+  const TITLES = { list: 'Groups', me: 'Start a group', name: 'Start a group', code: 'Join a group', join: 'Join a group' };
+  const BAD = {
+    net: "Can't connect. Try again when you're online.", none: 'No group has that code. Codes last a week.',
+    many: "Too many tries. Wait an hour, or open the group's link.", full: 'This group is full.', name: "That name can't be used.",
+    storage: "This device can't save a group right now.",
+  };
+  // Once, before a first group: the agreement. Then what was asked for.
+  let agreed = null;
+  function needAgree(then) {
+    if (G.agreed()) return then();
+    agreed = then;
+    agreeSheet.showModal();
+    tellBack();
+  }
+  $('agreeBtn').addEventListener('click', () => {
+    G.agree();
+    const then = agreed;
+    agreed = null;
+    agreeSheet.close();
+    if (then) then();
+  });
+  agreeSheet.addEventListener('close', () => { agreed = null; });
+  let listNote = '';
+  function openGroups(view = 'list') {
+    gs.view = view;
+    if (view === 'list') listNote = '';
+    drawGroups();
+    if (!gsheet.open) gsheet.showModal();
+    tellBack();
+    // Your groups: where you stand today, read now. What was seen last stays if that fails.
+    if (view !== 'list' || !G.list().length) return;
+    sent = 0;
+    sendResults().then(() => Promise.all(G.list().map(g => G.read(g.id, todayKey())))).then(got => {
+      listNote = got.includes('net') ? "Can't connect. These are the last results seen." : got.includes('many') ? 'Busy just now. Try again shortly.' : '';
+      if (gsheet.open && gs.view === 'list') drawGroups();
+    });
+  }
+  // A group as a card, the whole of it the way in: its name, where you stand today, what the
+  // group has played today (from the board already read, counted here), and who leads.
+  function groupCard(g) {
+    const b = el('button', 'gcard'), rows = G.dayBoard(boardOf(g), g.me.id, todayKey(), G.hiddenIds());
+    b.type = 'button';
+    b.dataset.act = 'open:' + g.id;
+    const me = rows.find(r => r.me), line = G.todayLine(rows), anyone = rows.some(r => r.played);
+    const stand = el('span', 'gc-stand');
+    if (me && me.played) stand.append(el('b', '', pointsWord(me.points)), line[0].toLowerCase() + line.slice(1));
+    else stand.append(line);
+    const games = el('span', 'gc-games'), grid = el('span');
+    games.setAttribute('aria-hidden', 'true');
+    const counts = GAMES.map(game => rows.filter(r => r.results[game.id]).length);
+    GAMES.forEach((game, i) => {
+      const one = el('span', counts[i] ? 'gcg' : 'gcg none');
+      one.innerHTML = iconOf(game);
+      one.append(el('small', '', counts[i] ? counts[i] : ''));
+      grid.append(one);
+    });
+    games.append(grid);
+    const best = anyone ? rows.filter(r => r.points === rows[0].points && r.played) : [];
+    const leaders = best.map(r => (r.me ? 'You' : r.name));
+    const lead = !anyone ? 'Nobody has played yet today' : `${leaders.length > 2 ? `${leaders.slice(0, 2).join(', ')} and ${leaders.length - 2} more` : leaders.join(' and ')} ${leaders.length > 1 || best[0].me ? 'lead' : 'leads'} on ${rows[0].points}`;
+    b.append(el('span', 'gc-name', g.name), ...(anyone ? [stand] : []), games, el('span', 'gc-lead', lead));
+    // Said as one sentence
+    const played = GAMES.filter((game, i) => counts[i]).length;
+    b.setAttribute('aria-label', anyone ? `${g.name}. ${me && me.played ? `${pointsWord(me.points)}, ${line}` : line}. ${played} of ${GAMES.length} games played in the group today. ${lead}.` : `${g.name}. ${lead}.`);
+    return b;
+  }
+  // Start, and a code: at the foot, or one plain line once there are as many groups as there can be.
+  function groupsFoot(count) {
+    const foot = el('div', 'gs-foot');
+    if (count >= G.MAX_GROUPS) { foot.append(el('p', 'gs-max', `${G.MAX_GROUPS} groups is the most at once.`)); return foot; }
+    const start = el('button', 'btn btn-primary', 'Start a group'), code = el('button', 'gs-link', 'I have a code');
+    start.type = code.type = 'button';
+    start.dataset.act = 'start';
+    code.dataset.act = 'havecode';
+    foot.append(start, code);
+    return foot;
+  }
+  // A big field for one answer. Never focused here: the keyboard comes when they tap it.
+  const field = (name, label, value, max, extra = {}) => {
+    const box = el('div', 'big'), input = el('input');
+    Object.assign(input, { type: 'text', name, value, maxLength: max, autocomplete: 'off', spellcheck: false, required: true, ...extra });
+    input.setAttribute('aria-label', label);
+    input.setAttribute('autocapitalize', 'words');
+    input.setAttribute('autocorrect', 'off');
+    box.append(input);
+    return box;
+  };
+  const form = (...parts) => { const f = el('form'); f.autocomplete = 'off'; f.noValidate = true; f.append(...parts); return f; };
+  const go = (label, disabled) => { const b = el('button', 'btn btn-primary gs-go', label); b.type = 'submit'; b.disabled = !!disabled; return b; };
+  const tilesOf = code => [0, 1, 2, 3].map(i => el('i', i === code.length ? 'at' : '', code[i] || ''));
+
+  function drawGroups() {
+    const v = gs.view, body = $('groupsBody'), groups = G.list();
+    $('groupsTitle').textContent = TITLES[v];
+    const bad = el('p', 'bad');
+    bad.setAttribute('role', 'alert');
+    if (v === 'list') {
+      const parts = [];
+      // A group the server said this phone is no longer in: said once, until dismissed or closed.
+      for (const x of G.lost()) {
+        const line = el('div', 'gs-lost'), shut = el('button', 'icon-btn');
+        shut.type = 'button';
+        shut.dataset.act = 'dismiss';
+        shut.setAttribute('aria-label', 'Dismiss');
+        shut.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg>';
+        const words = el('p', '', `You’re no longer in ${x.name}.`);
+        words.setAttribute('role', 'status');
+        line.append(words, shut);
+        parts.push(line);
+      }
+      if (!groups.length) {
+        // The app's own mark, as the header draws it
+        const hello = el('div', 'gs-welcome'), mark = el('div', 'gs-mark'), logo = document.querySelector('.brand svg').cloneNode(true);
+        logo.setAttribute('width', '96'); logo.setAttribute('height', '96');
+        mark.append(logo);
+        hello.append(mark, el('p', 'gs-title', 'Play with friends'), el('p', 'gs-line', 'See how your friends went on today’s puzzles.'));
+        parts.push(hello);
+      }
+      else {
+        if (listNote) parts.push(el('p', 'gp-note', listNote));
+        const mine = el('nav', 'gs-cards');
+        mine.setAttribute('aria-label', 'Your groups');
+        mine.append(...groups.map(groupCard));
+        parts.push(mine, el('p', 'gs-key', 'The number under a game is how many in the group have finished it today.'));
+      }
+      parts.push(groupsFoot(groups.length));
+      body.replaceChildren(...parts);
+    } else if (v === 'me') {
+      body.replaceChildren(form(el('p', 'ask', 'What should the group call you?'), field('me', 'Your name', gs.me || G.myName(), G.NAME_MAX, { enterKeyHint: 'next' }), go('Next')));
+    } else if (v === 'name') {
+      body.replaceChildren(form(el('p', 'ask', 'What is the group called?'), field('group', 'Group name', gs.name, G.GROUP_MAX, { enterKeyHint: 'go' }), go('Start group'), bad));
+    } else if (v === 'code') {
+      const label = el('label', 'code-in'), input = el('input'), tiles = el('span', 'ctiles');
+      Object.assign(input, { type: 'text', name: 'code', value: gs.code, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' });
+      input.setAttribute('aria-label', 'Group code, four letters');
+      input.setAttribute('autocapitalize', 'characters');
+      input.setAttribute('autocorrect', 'off');
+      tiles.setAttribute('aria-hidden', 'true');
+      tiles.append(...tilesOf(gs.code));
+      label.append(input, tiles);
+      body.replaceChildren(form(el('p', 'ask', 'Enter the group’s code'), label, go('Find group', gs.code.length < 4), bad));
+    } else if (v === 'join') {
+      const f = gs.found, full = f.members >= G.MAX_MEMBERS, here = groups.some(g => g.code === gs.code);
+      const parts = [el('p', 'kick', 'Join'), el('p', 'ask', f.name), el('p', 'count', people(f.members))];
+      if (here) parts.push(el('p', 'gs-wait', 'You’re already in this group.'), go('Open it'));
+      else if (groups.length >= G.MAX_GROUPS) parts.push(el('p', 'gs-wait', `Leave a group to join ${f.name}.`));
+      else if (full) parts.push(el('p', 'gs-wait', BAD.full));
+      else parts.push(field('me', 'Your name', gs.me || G.myName(), G.NAME_MAX, { placeholder: 'Your name', enterKeyHint: 'done' }), go('Join'), bad);
+      body.replaceChildren(form(...parts));
+    }
+    // A new step starts at its top, the keyboard down
+    $('groupsTitle').focus({ preventScroll: true });
+    body.scrollTop = 0;
+  }
+  const say = why => { const p = $('groupsBody').querySelector('.bad'); if (p) p.textContent = BAD[why] || BAD.net; };
+  const busy = on => { const b = $('groupsBody').querySelector('.gs-go'); if (b) b.disabled = on; };
+
+  // Back: a step back, or out of Groups.
+  function groupsBack() {
+    const back = { me: 'list', name: 'me', code: 'list', join: gs.linked ? 'list' : 'code' }[gs.view];
+    if (!back) return false;
+    gs.view = back;
+    drawGroups();
+    return true;
+  }
+  $('groupsBack').addEventListener('click', () => { if (!groupsBack()) gsheet.close(); });
+  gsheet.addEventListener('close', () => { G.clearLost(); tellBack(); });
+  gsheet.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'start') needAgree(() => { gs.linked = false; openGroups('me'); });
+    else if (act === 'havecode') needAgree(() => { gs.linked = false; gs.code = ''; openGroups('code'); });
+    else if (act.startsWith('open:')) { gsheet.close(); openGroup(act.slice(5)); }
+    else if (act === 'dismiss') { G.clearLost(); drawGroups(); }
+  });
+  // The code's tiles follow what's typed
+  gsheet.addEventListener('input', e => {
+    if (e.target.name !== 'code') return;
+    gs.code = G.cleanCode(e.target.value);
+    if (e.target.value !== gs.code) e.target.value = gs.code;
+    e.target.parentNode.querySelector('.ctiles').replaceChildren(...tilesOf(gs.code));
+    $('groupsBody').querySelector('.gs-go').disabled = gs.code.length < 4;
+    $('groupsBody').querySelector('.bad').textContent = '';
+  });
+  gsheet.addEventListener('submit', async e => {
+    e.preventDefault();
+    const value = n => { const i = e.target.querySelector(`[name="${n}"]`); return i ? i.value : ''; };
+    const v = gs.view;
+    if (v === 'me') {
+      gs.me = G.cleanName(value('me'));
+      if (gs.me) openGroups('name');
+    } else if (v === 'name') {
+      gs.name = G.cleanName(value('group'), G.GROUP_MAX);
+      if (!gs.name) return;
+      if (!G.canKeep()) return say('storage');
+      busy(true);
+      const r = await G.start(gs.me, gs.name);
+      busy(false);
+      if (!r.ok) return say(r.why);
+      gsheet.close();
+      gs.name = '';
+      openGroup(r.group.id);
+      openInvite();
+    } else if (v === 'code') {
+      if (gs.code.length === 4) findCode(gs.code);
+    } else if (v === 'join') {
+      const had = G.list().find(g => g.code === gs.code);
+      if (had) { gsheet.close(); return openGroup(had.id); }
+      gs.me = G.cleanName(value('me'));
+      if (!gs.me) return;
+      if (!G.canKeep()) return say('storage');
+      busy(true);
+      const r = await G.join(gs.code, gs.me);
+      busy(false);
+      if (!r.ok) return say(r.why);
+      gsheet.close();
+      openGroup(r.group.id);
+    }
+  });
+  async function findCode(code) {
+    busy(true);
+    const r = await G.look(code);
+    busy(false);
+    if (!r.ok) { if (gs.view !== 'code') openGroups('code'); return say(r.why); }
+    gs.found = r.data;
+    openGroups('join');
+  }
+  $('groupsRow').addEventListener('click', () => { showMenu(false); gs.linked = false; openGroups('list'); });
+  // A group's link opens this page as ?join=CODE in every edition: the site sends /g/CODE on
+  // here, and the apps open it so when the link is opened on the phone, cold or running.
+  function joinLink(code) {
+    needAgree(() => {
+      gs.code = code;
+      gs.linked = true;
+      openGroups('code');
+      findCode(code);
+    });
+  }
+
   // ---- boot ----
   render();
+  const linked = G.codeIn(location.search);
+  if (linked) {
+    history.replaceState(null, '', location.pathname);
+    joinLink(linked);
+  }
   toApp({ type: 'hello' });
   // Back in front: notifications may have been switched in Settings meanwhile.
   window.ladderAsk = () => toApp({ type: 'hello' });

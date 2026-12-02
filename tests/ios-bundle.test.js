@@ -114,10 +114,10 @@ test('the pages and the app say the same things to each other', () => {
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
-  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share']);
+  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy'].sort());
   // What the shell tells a page, the copy listens for.
   const told = new Set([...shell.matchAll(/"type": "(\w+)"/g)].map(m => m[1]));
-  assert.deepEqual([...told].sort(), ['info', 'notifications']);
+  assert.deepEqual([...told].sort(), ['info', 'noMail', 'notifications']);
   for (const type of told) assert.ok(read(out, 'index.html').includes(`m.type === '${type}'`), type);
   for (const gone of ['updates', 'platform', 'androidplatform', 'appassets', 'openURLContexts', 'isAppPath', 'onMessage', 'webmanifest', 'wasm', 'UniformTypeIdentifiers']) {
     assert.ok(!shell.includes(gone) && !app.includes(gone), gone);
@@ -141,10 +141,56 @@ test('About has the same card and rows in every edition, and the update row only
     assert.match(page, /\$\('aboutVer'\)\.textContent = `Version \$\{v\}`;/);
     // Every row has the chevron; none has a value at its far end.
     assert.equal((page.match(/class="about-row"[^\n]*<path d="M9 5l7 7-7 7"\/><\/svg><\/(a|button)>/g) || []).length, rows(page).length);
-    // Back leaves it, in the apps as in the browser.
-    assert.match(page, /window\.ladderBack = \(\) => \{ if \(!about\.open\) return false; about\.close\(\); return true; \};/);
+    // Back leaves it, in the apps as in the browser: it is among the pages Back closes, top one first.
+    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
   }
   assert.match(web, /<small id="aboutNote" aria-live="polite"><\/small>/);
+});
+
+// Invite links: the one way in from outside the app, and it is used. The apps open the home
+// page as ?join=CODE, which the copy reads; there is no other hook for a link to call.
+test('an invite link opened on the phone reaches the copy\'s join step, and nothing else is there for one', () => {
+  const out = made();
+  const app = read(ROOT, 'ios/App/App.swift'), shell = read(ROOT, 'ios/Shell/Shell.swift'), project = read(ROOT, 'ios/project.yml');
+  // iPhone: the app claims the site's links, and opens the hub as ?join= whether it was running or not.
+  assert.match(project, /com\.apple\.developer\.associated-domains:\r?\n\s+- applinks:dailies\.teloone\.au\r?\n/);
+  assert.match(shell, /connectionOptions\.userActivities\.first\(where: \{ \$0\.activityType == NSUserActivityTypeBrowsingWeb \}\)\?\.webpageURL \{ App\.opened\(link: link\) \}/);
+  assert.match(shell, /func scene\(_ scene: UIScene, continue userActivity: NSUserActivity\) \{\s*if userActivity\.activityType == NSUserActivityTypeBrowsingWeb, let link = userActivity\.webpageURL \{ App\.opened\(link: link\) \}/);
+  assert.match(app, /link\.host == "dailies\.teloone\.au"/);
+  assert.match(app, /"\^\/g\/\[A-Za-z\]\{4\}\/\?\$"/);
+  assert.match(app, /Shell\.current\?\.show\(config\.start \+ "\?join=" \+ code\)/);
+  // Android: the same links, verified, and the same page.
+  const manifest = read(ROOT, 'app/src/main/AndroidManifest.xml'), main = read(ROOT, 'app/src/main/java/com/matisseduffield/ladder/MainActivity.kt');
+  assert.match(manifest, /<intent-filter android:autoVerify="true">\s*<action android:name="android\.intent\.action\.VIEW" \/>\s*<category android:name="android\.intent\.category\.DEFAULT" \/>\s*<category android:name="android\.intent\.category\.BROWSABLE" \/>\s*<data android:scheme="https" \/>\s*<data android:host="dailies\.teloone\.au" \/>\s*<data android:pathPrefix="\/g\/" \/>\s*<\/intent-filter>/);
+  assert.match(manifest, /android:launchMode="singleTask"/);
+  assert.match(main, /val JOIN_LINK = Regex\("\^\/g\/\(\[A-Za-z\]\{4\}\)\/\?\$"\)/);
+  assert.match(main, /if \(linked != null\) web\.loadUrl\(START_URL \+ linked\)/);
+  assert.match(main, /override fun onNewIntent\(intent: Intent\) \{\s*super\.onNewIntent\(intent\)\s*joinQuery\(intent\)\?\.let \{ web\.loadUrl\(START_URL \+ it\) \}/);
+  assert.match(main, /return "\?join=" \+ code\.uppercase\(\)/);
+  // The page: ?join= read at start, in the copy as in web/.
+  for (const page of [read(out, 'index.html'), read(WEB, 'index.html')]) {
+    assert.match(page, /const linked = G\.codeIn\(location\.search\);\s*if \(linked\) \{\s*history\.replaceState\(null, '', location\.pathname\);\s*joinLink\(linked\);/);
+    assert.ok(!page.includes('ladderJoin'));
+  }
+  assert.match(read(out, 'groups.js'), /function codeIn\(search\) \{\s*const m = \/\[\?&\]join=/);
+  // The site: /g/CODE for someone without the app, and the file that lets the iPhone app have it.
+  const worker = read(ROOT, 'worker/worker.js');
+  assert.match(worker, /Location: `\/\?join=\$\{link\[1\]\.toUpperCase\(\)\}`/);
+  assert.match(worker, /appIDs: \['4CN49LRZ9H\.com\.matisseduffield\.ladder'\], components: \[\{ '\/': '\/g\/\*' \}\]/);
+});
+
+test('nothing of the design rounds or the test server is in the copy, and the check would say so', async () => {
+  const { check } = await load();
+  const out = made();
+  const code = list(out).filter(f => /\.(html|js|css)$/.test(f)).map(f => read(out, f)).join('\n');
+  for (const word of ['?strip=', '?board=', '?row=', '?head=', 'localhost', '127.0.0.1', 'groups-mock', 'ladderJoin']) assert.ok(!code.includes(word), word);
+  const bad = path.join(TMP, 'rounds');
+  for (const [text, why] of [["\nconst p = location.search.includes('?board=2');\n", /preview switch/], ["\nconst api = 'http://localhost:5207/api';\n", /test server/], ['\nwindow.ladderJoin = () => {};\n', /no app calls/]]) {
+    fs.rmSync(bad, { recursive: true, force: true });
+    fs.cpSync(out, bad, { recursive: true });
+    fs.appendFileSync(path.join(bad, 'groups.js'), text);
+    assert.ok(check(bad).some(p => why.test(p)), String(why));
+  }
 });
 
 test('the iPhone build takes the copy, and the Android app still takes web/', () => {

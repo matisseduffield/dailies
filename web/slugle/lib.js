@@ -181,7 +181,12 @@
     return `Slugle ${n} · par ${par}${hints ? ` · ${hintsText(hints)}` : ''} ${bar}${n > 10 ? ` +${n - 10}` : ''}`;
   }
 
-  const lib = { LEN, split, dictionary, neighbours, oneApart, changedAt, distances, way, nextStep, rng, towards, dayNumber, parForDay, daily, LENGTHS, practice, streak, bestStreak, shareText, cardText };
+  // For Groups: how today's game went, as the home screen passes it on.
+  // 0 lost, 1 solved, 2 clean. Clean is at or under par with no hints:
+  // every step green on the share card. Slugle can't be lost.
+  const grade = (steps, par, hints) => (!hints && steps <= par ? 2 : 1);
+
+  const lib = { grade, LEN, split, dictionary, neighbours, oneApart, changedAt, distances, way, nextStep, rng, towards, dayNumber, parForDay, daily, LENGTHS, practice, streak, bestStreak, shareText, cardText };
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else root.LadderLib = lib;
 })(this);

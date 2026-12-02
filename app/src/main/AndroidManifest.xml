@@ -15,7 +15,9 @@
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <!-- Rotation and resizing are handled in place so the WebView keeps
-             its state; a light/dark switch still recreates for new colors. -->
+             its state; a light/dark switch still recreates for new colors.
+             singleTask so a group's invite link opened from another app lands
+             in the running copy rather than a second one. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -24,6 +26,16 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- A group's invite link opens here; the site's assetlinks.json
+                 vouches for this app once its fingerprints are filled in. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="dailies.teloone.au" />
+                <data android:pathPrefix="/g/" />
             </intent-filter>
         </activity>
     </application>

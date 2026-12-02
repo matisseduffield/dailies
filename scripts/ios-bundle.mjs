@@ -56,6 +56,7 @@ export const KEEP = [
   'clock.js',
   'today.js',
   'next.js',
+  'groups.js',
   'fonts/OFL.txt',
   'fonts/hanken-grotesk-latin.woff2',
   ...Object.keys(GAMES).flatMap(game => [`${game}/index.html`, `${game}/lib.js`]),
@@ -100,20 +101,28 @@ export const FORBIDDEN = [
   [/Google Play|Play Store|App Store|TestFlight/i, 'store talk'],
   [/download|sideload|upgrade|new version/i, 'words for getting the app some other way'],
   [/sessionStorage|\bprompt\(|\bconfirm\(|\balert\(/, 'something the pages have no use for'],
+  // Groups: nothing a server, a date or a flag could switch on, and nothing left of the design rounds.
+  [/[?&](strip|board|row|head|preview|demo|mock)=/i, 'a preview switch'],
+  [/localhost|127\.0\.0\.1|:5207\b|groups-mock/, 'a test server on a computer'],
+  [/ladderJoin/, 'a way in for a link that no app calls: the apps open the page as ?join='],
 ];
 // Checked against every text file, the files of puzzles too.
 export const FORBIDDEN_CODE = [
   [/ios\s*:\s*(cut|end)/i, 'a cut mark left behind, or one mistyped'],
   [/typeof module|module\.exports|\brequire\(/, 'the export the tests use'],
-  [/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource\(/, 'a way out to the network: the pages have none'],
+  [/\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource\(/, 'a way out to the network: only Groups has one (NETWORK)'],
   [/\beval\(|\bFunction\(|importScripts|document\.write|createElement\(\s*['"`]script|\bimport\(|set(Timeout|Interval)\(\s*['"`]|Worker\(|WebAssembly|<iframe|javascript:/i, 'code made or loaded at run time'],
 ];
 
-// Every address the copy may name. The pages fetch nothing: these are the two links on
-// the About page (the privacy policy and the terms). The check wants exactly these,
-// no more and no fewer, so a new address is a decision.
+// The one file that talks to a server: Groups, to its own API at dailies.teloone.au. Anywhere
+// else, a fetch is still refused.
+export const NETWORK = ['groups.js'];
+// Every address the copy may name: the two links on the About page (the privacy policy and
+// the terms), and the Groups server, which a group's invite link also names. The check wants
+// exactly these, no more and no fewer, so a new address is a decision.
 export const HOSTS = [
   'teloone.au',
+  'dailies.teloone.au',
 ];
 // Not addresses anything is fetched from: the SVG namespace in the pages' own drawings,
 // and the credit for the word lists in a comment.
@@ -257,6 +266,7 @@ export function check(dir = OUT) {
     const lists = DATA.includes(file) || UNLINKED.includes(file) ? [FORBIDDEN_CODE] : [FORBIDDEN, FORBIDDEN_CODE];
     read(file).split('\n').forEach((line, i) => {
       for (const list of lists) for (const [pattern, why] of list) {
+        if (NETWORK.includes(file) && /network/.test(why)) continue;
         const hit = pattern.exec(line);
         if (hit) problems.push(`${file}:${i + 1}: "${hit[0]}" (${why})`);
       }

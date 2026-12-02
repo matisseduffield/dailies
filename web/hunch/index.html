@@ -165,7 +165,7 @@
 <!-- Bump ?v= when these change, so browsers never pair this page with an old copy. -->
 <!-- ios:end -->
 <script src="words.js?v=2"></script>
-<script src="lib.js?v=6"></script>
+<script src="lib.js?v=7"></script>
 <script src="../clock.js?v=4"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
@@ -493,7 +493,7 @@
     // Its line in Share today; should that ever fail, the result still saves.
     let card;
     try { card = L.cardText(rec.guesses, L.daily(today, dict), !!rec.hard); } catch {}
-    try { localStorage.setItem('hub.hunch', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won })); } catch {}
+    try { localStorage.setItem('hub.hunch', JSON.stringify({ date: Clock.now().toDateString(), text, card, lost: !rec.won, grade: L.grade(!!rec.won, rec.guesses.length), score: { w: rec.won ? 1 : 0, n: rec.guesses.length, ...(() => { try { return { v: rec.guesses.map(g => L.marks(g, L.daily(today, dict)).map(m => ({ miss: 0, near: 1, hit: 2 })[m]).join('')).join('') }; } catch { return {}; } })() } })); } catch {}
   }
 
   function share() {
