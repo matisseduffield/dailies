@@ -252,8 +252,10 @@
     const top = keys.map(k => Math.max(0, ...people.map(m => points(dayOf(board, k, m.id)))));
     return rank(people.map(m => {
       const week = keys.map((k, i) => {
-        if (k > key || (m.since && k < m.since)) return null;
+        // Blank only a day to come, or one before they joined with nothing on it: the join day
+        // is the server's (UTC), and someone in the Americas can play the local day before it.
         const d = dayOf(board, k, m.id), n = points(d);
+        if (k > key || (m.since && k < m.since && !played(d))) return null;
         return { points: n, played: played(d) > 0, best: n > 0 && n === top[i] };
       });
       const days = week.filter(Boolean);
@@ -331,6 +333,17 @@
     return group;
   }
   const forget = id => keep(list().filter(g => g.id !== id));
+  // A group the server says this phone is no longer in (removed, or the group is gone):
+  // forgotten, and its name kept to say so once (groups.lost: [{ id, name }]).
+  function lose(id) {
+    const g = find(id);
+    if (g) store.set('groups.lost', [...lost().filter(x => x.id !== id), { id, name: g.name }].slice(-MAX_GROUPS));
+    forget(id);
+  }
+  const lost = () => store.get('groups.lost', []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string');
+  const clearLost = () => store.set('groups.lost', []);
+  // Whether this phone is the group's keeper, the one who may remove people, as last read.
+  const isKeeper = g => !!(g && g.board && g.board.keeper === g.me.id);
   const agreed = () => store.get('groups.agreed', false) === true;
   const agree = () => store.set('groups.agreed', true);
   const hidden = () => store.get('groups.hidden', []).filter(h => h && typeof h.id === 'string');
@@ -346,8 +359,8 @@
   // phone forgets a group for), none (no such code), many (too many tries), full, day (a
   // day the group doesn't take), refused (a result that fails the check), name (a name
   // that can't be used) and nobody (no such person in the group).
-  const WHY = { gone: 'gone', 'no-code': 'none', 'too-many': 'many', full: 'full', 'bad-day': 'day', 'bad-result': 'refused', 'bad-name': 'name', 'no-member': 'nobody' };
-  const STATUS = { gone: 404, none: 404, many: 429, full: 409, day: 400, refused: 422, name: 400, nobody: 404 };
+  const WHY = { gone: 'gone', 'no-code': 'none', 'too-many': 'many', full: 'full', 'bad-day': 'day', 'bad-result': 'refused', 'bad-name': 'name', 'no-member': 'nobody', 'not-keeper': 'keeper' };
+  const STATUS = { gone: 404, none: 404, many: 429, full: 409, day: 400, refused: 422, name: 400, nobody: 404, keeper: 403 };
   const WAIT = 8000;
   async function call(method, path, body, group) {
     const headers = { Accept: 'application/json' };
@@ -426,7 +439,7 @@
   async function remove(group, memberId) {
     const r = await call('DELETE', `/groups/${group.id}/members/${memberId}`, null, group);
     if (r.ok || r.why === 'nobody') { const g = find(group.id); if (g) put({ ...g, board: null }); return { ok: true }; }
-    if (r.why === 'gone') forget(group.id);
+    if (r.why === 'gone') lose(group.id);
     return r;
   }
   // The group, or one person in it.
@@ -455,14 +468,14 @@
           if (!games.length) continue;
           const r = await call('PUT', `/groups/${group.id}/days/${day}`, { results }, group);
           if (r.ok || r.why === 'day') { mark(day, games); continue; }
-          if (r.why === 'gone') { forget(group.id); break; }
+          if (r.why === 'gone') { lose(group.id); break; }
           if (r.why !== 'refused') break;
           // One by one, so a result the server won't take doesn't hold back the others.
           for (const game of games) {
             const one = games.length > 1 ? await call('PUT', `/groups/${group.id}/days/${day}`, { results: { [game]: results[game] } }, group) : r;
             if (one.ok || one.why === 'day') mark(day, [game]);
             else if (one.why === 'refused') refused.add(`${group.id} ${day} ${game}`);
-            else { if (one.why === 'gone') forget(group.id); break outer; }
+            else { if (one.why === 'gone') lose(group.id); break outer; }
           }
         }
       }
@@ -475,8 +488,8 @@
     if (!group) return 'gone';
     const week = monday(key), fresh = group.board && group.board.week === week ? group : { ...group, board: null };
     const r = await call('GET', `/groups/${group.id}?week=${week}`, null, fresh);
-    if (r.ok && r.data) put({ ...find(group.id), name: r.data.name, board: { week, members: r.data.members, days: r.data.days, version: r.data.version, at: Date.now() } });
-    if (!r.ok && r.why === 'gone') { forget(group.id); return 'gone'; }
+    if (r.ok && r.data) put({ ...find(group.id), name: r.data.name, board: { week, keeper: r.data.keeper || null, members: r.data.members, days: r.data.days, version: r.data.version, at: Date.now() } });
+    if (!r.ok && r.why === 'gone') { lose(group.id); return 'gone'; }
     return r.ok ? 'ok' : r.why === 'many' ? 'many' : 'net';
   }
 
@@ -485,7 +498,7 @@
     gradeFrom, check, canSee, seen, clock, describe, daySummary, lineOf, resultOf, keyOf, dayResults, tidyDay, merge, points, played, rank,
     keyFor, shift, monday, weekKeys, dayBoard, weekBoard,
     ordinal, todayLine, cleanName, cleanCode, goodCode, codeIn, inviteLink, toSend, keepSent,
-    list, find, put, forget, canKeep, agreed, agree, hidden, hiddenIds, hide, unhide, myName: () => store.get('groups.name', ''),
+    list, find, put, forget, lost, clearLost, isKeeper, canKeep, agreed, agree, hidden, hiddenIds, hide, unhide, myName: () => store.get('groups.name', ''),
     start, look, join, code, rename, renameMe, leave, remove, report, send, read,
   };
   if (typeof module === 'object' && module.exports) module.exports = Groups;

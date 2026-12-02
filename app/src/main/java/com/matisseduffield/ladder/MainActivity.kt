@@ -1,6 +1,8 @@
 package com.matisseduffield.ladder
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -137,7 +139,9 @@ class MainActivity : ComponentActivity() {
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (request.url.host == APP_HOST) return false
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                    val opened = runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }.isSuccess
+                    // An email link no app on the phone takes: the page shows the address to copy.
+                    if (!opened && request.url.scheme == "mailto") send(JSONObject().put("type", "noMail"))
                     return true
                 }
             }
@@ -275,6 +279,9 @@ class MainActivity : ComponentActivity() {
                 if (msg.optString("kind") == "tick") HapticFeedbackConstants.CLOCK_TICK
                 else HapticFeedbackConstants.VIRTUAL_KEY,
             )
+            "copy" -> msg.optString("text").takeIf { it.isNotEmpty() && it.length <= 200 }?.let { text ->
+                runCatching { getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Dailies", text)) }
+            }
             "checkUpdate" -> updates.checkNow()
             "installUpdate" -> updates.installPending()
         }

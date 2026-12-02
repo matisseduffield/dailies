@@ -18,5 +18,9 @@ database_name = "dailies"
 database_id = "TO-BE-CREATED"   # from `wrangler d1 create dailies`
 migrations_dir = "migrations"
 
+# Workers Logs stay off, as the privacy policy says: a deploy from this file can't switch them on.
+[observability]
+enabled = false
+
 [triggers]
 crons = ["30 3 * * *"]          # Groups' housekeeping, once a day

@@ -214,7 +214,7 @@ function weekOf(group, week, me) {
     }
   }
   // Ids, names and the day each joined: never a secret, or anything about a phone.
-  return { id: group.id, name: group.name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
+  return { id: group.id, name: group.name, version: group.version, week, keeper: members[0] ? members[0].id : null, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
 }
 // The Worker's day window (today or yesterday somewhere on Earth), read at noon UTC on the
 // stand-in's own day, so a pinned day in the screenshots is the day it takes.
@@ -282,6 +282,8 @@ function api(req, url, body, now, today) {
   }
   if (other && method === 'DELETE') {
     if (other === member.id) refuse(400, 'To leave, leave', 'bad-request');
+    // Only the keeper: whoever has been in the group longest.
+    if (membersOf(group.id)[0].id !== member.id) refuse(403, 'Only the keeper can remove someone', 'not-keeper');
     const them = db.members.get(other);
     if (!them || them.group !== group.id) refuse(404, 'No such person', 'no-member');
     dropMember(them); touch(group);

@@ -115,7 +115,6 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
    their own, as About is. */
 :root { --clean: #FFD034; --clean-soft: rgba(255, 208, 52, .32); }
 .aboutpg .sheet-head .more-btn { margin-left: auto; }
-.gp-tabs { align-self: flex-start; }
 .gp-note { padding: 0 6px; font-size: .875rem; line-height: 1.4; color: var(--muted); }
 /* What clean is in each game: its icon, its name, a few words */
 .cr-list { margin: 0; padding: 0; list-style: none; }
@@ -130,6 +129,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
    44 px line under it), clear of the home bar; the board scrolls above it */
 .gp-pin { position: sticky; bottom: 0; z-index: 1; margin: auto calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(max(14px, env(safe-area-inset-bottom, 0px)) + 46px) max(16px, env(safe-area-inset-left, 0px)); background: var(--bg); }
 .gp-invite { width: 100%; }
+/* A short screen: the list gets the room, and Invite sits lower */
+@media (max-height: 700px) { .gp-pin { padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); } }
 /* The week: seven equal cells under each name, the day letters over them */
 .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .wk i { display: grid; place-items: center; height: 32px; border-radius: 9px; font-size: .875rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -156,9 +157,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .brow.tap:active { background: var(--key); }
 @media (hover: hover) { .brow.tap:hover { background: var(--key); } }
 .brow .who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.brow .nm { min-width: 0; font-size: 1.0625rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .nm { min-width: 0; font-size: 1.0625rem; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brow .pts { flex: none; font-size: 1.0625rem; font-weight: 600; color: var(--accent); }
-.brow .nm { font-weight: 500; }
 /* The icons keep a size worth looking at: ten to a line where there's room, else two lines of five.
    Faded, not played; grey with a red line under, lost; a gold line under, clean. */
 .iw { container-type: inline-size; min-width: 0; }
@@ -171,7 +171,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .ic.lost::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--neg); }
 .ic.clean::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--clean); }
 /* Today and Week: two plain words under the title, the one shown in ink */
-.gp-tabs { gap: 18px; margin: -8px 0 -4px; padding: 0 6px; background: none; }
+.gp-tabs { align-self: flex-start; gap: 18px; margin: -8px 0 -4px; padding: 0 6px; background: none; }
 .gp-tabs .tab { min-height: 44px; padding: 0; background: none; box-shadow: none; border-radius: 0; font-size: 1.0625rem; font-weight: 500; color: var(--faint); }
 .gp-tabs .tab[aria-selected="true"] { color: var(--ink); background: none; box-shadow: none; }
 /* A person's day: a page of its own, a block a game in Home's order. Each has the game's icon,
@@ -226,7 +226,6 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .pic .meter b.n { background: var(--p-near); }
 .pic .meter b.b { background: var(--p-bad); }
 .pic .meter .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--muted); }
-.pic .note { margin-left: 10px; font-size: .8125rem; color: var(--muted); }
 /* Its other things, behind the dots at the top: the More panel, beside its button */
 .aboutpg > .menu { top: calc(58px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: auto; margin: 0; }
 .menu-row.armed span { color: var(--neg); }
@@ -241,6 +240,11 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .gs-mark svg { display: block; width: 96px; height: 96px; }
 .sheet-body .gs-title { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
 .sheet-body .gs-line { max-width: 300px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
+.sheet-body .gs-key { padding: 0 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); }
+/* A group this phone is no longer in, said once */
+.gs-lost { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; background: var(--surface); border-radius: 18px; }
+.sheet-body .gs-lost p { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.4; }
+.gs-lost .icon-btn { flex: none; background: none; box-shadow: none; }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
 .gcard:active { background: var(--key); }
@@ -289,8 +293,10 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 /* Before a first group: what is shared and what isn't allowed, in a few plain lines */
 .agree-body { padding-top: 6px; }
 .sheet-body .agree-body p, .agree-body p { font-size: .9375rem; line-height: 1.45; color: var(--muted); }
-.agree-links { display: flex; justify-content: center; gap: 4px 20px; flex-wrap: wrap; }
-.agree-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .9375rem; font-weight: 500; text-decoration: none; }
+.agree-body a { display: inline-block; margin: -12px 0; padding: 12px 0; color: var(--accent); font-weight: 500; text-decoration: none; }
+/* No mail app took the report: the address, to copy */
+.sheet-body .mail-addr { font-size: 1.0625rem; font-weight: 500; text-align: center; user-select: all; -webkit-user-select: all; }
+.mail-body .btn { width: 100%; }
 .name-body input { width: 100%; height: 54px; padding: 0 18px; background: var(--bg); border: 0; border-radius: 16px; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1.0625rem; }
 .name-body input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .big::after { transition: none; } }
@@ -443,8 +449,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </div>
   <div class="sheet-body agree-body">
     <p>The people in a group see your name and how each game went.</p>
-    <p>Names must not be offensive or abusive. People and groups can be reported, and removed.</p>
-    <p class="agree-links"><a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a><a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a></p>
+    <p>Names must not be offensive or abusive. People and groups can be reported, and we remove groups and people who break these rules.</p>
+    <p>By agreeing you accept the <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a> and the <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a>.</p>
     <button class="btn btn-primary" id="agreeBtn" type="button">Agree</button>
   </div>
 </dialog>
@@ -456,6 +462,18 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
   </div>
   <div class="sheet-body hid-body" id="hiddenList"></div>
+</dialog>
+
+<!-- A report's email that no mail app on the phone took: the address, to copy -->
+<dialog class="sheet" id="mailSheet" aria-labelledby="mailTitle">
+  <div class="sheet-head">
+    <h2 id="mailTitle" tabindex="-1" autofocus>No mail app</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg></button>
+  </div>
+  <div class="sheet-body mail-body">
+    <p class="mail-addr">support@teloone.au</p>
+    <button class="btn btn-primary" id="mailCopy" type="button"><span id="mailCopyLabel">Copy address</span></button>
+  </div>
 </dialog>
 
 <!-- A new name, for the group or for you in it -->
@@ -724,6 +742,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
         if (m.notifications) store.set('remindWanted', false);
         showRemind();
       }
+      // A report's email that no mail app took
+      if (m.type === 'noMail') openNoMail();
       if (m.type === 'notifications') {
         if (m.allowed) store.set('remind', true);
         store.set('remindWanted', !m.allowed);
@@ -772,7 +792,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   window.ladderBack = () => {
     if (!$('groupMenu').hidden) { showGroupMenu(false); return true; }
     if (!$('personMenu').hidden) { showPersonMenu(false); return true; }
-    for (const d of [rules, nameSheet, invite, agreeSheet, hiddenSheet, person, page, gsheet, about]) {
+    for (const d of [rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, about]) {
       if (!d.open) continue;
       if (d === gsheet && groupsBack()) return true;
       d.close();
@@ -869,7 +889,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     sent = 0;
     sendResults().then(() => G.read(id, todayKey())).then(got => {
       if (!page.open || shown !== id) return;
-      if (got === 'gone') return page.close();
+      if (got === 'gone') { page.close(); return openGroups('list'); }
       note = got === 'net' ? "Can't connect. These are the last results seen." : got === 'many' ? 'Busy just now. Try again shortly.' : '';
       drawGroup();
     });
@@ -990,6 +1010,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     note = '';
     showPersonMenu(false);
     $('personMore').hidden = !!r.me;
+    // Only the group's keeper may remove someone; everyone may hide and report.
+    $('removeRow').hidden = !G.isKeeper(G.find(shown));
     $('personTitle').textContent = r.me ? `${r.name} (you)` : r.name;
     $('personSub').textContent = `${pointsWord(r.points)} · ${r.played} of ${GAMES.length} played`;
     $('personList').replaceChildren(...GAMES.map(game => {
@@ -1040,10 +1062,13 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     drawGroup();
   }
   $('hideRow').addEventListener('click', hideThem);
-  $('reportPersonRow').addEventListener('click', async () => {
+  // A report is kept on the server and sent to us by email, naming the group by its id and
+  // the person by their name as shown here; then they are hidden for you.
+  $('reportPersonRow').addEventListener('click', () => {
     if (!arm('report', 'reportPersonRow', 'reportPersonLabel', 'Tap again to report')) return;
-    const r = await G.report(G.find(shown), them.id);
-    if (!r.ok && r.why !== 'nobody') { $('reportPersonLabel').textContent = "Can't connect. Try again later"; armed = ''; return; }
+    const g = G.find(shown);
+    sendReport('Report someone in a Dailies group', `Group: ${g.name} (${g.id})\nPerson: ${them.name}\n\nWhat's wrong: `);
+    G.report(g, them.id);
     note = 'Reported. Thank you.';
     hideThem();
   });
@@ -1052,7 +1077,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     const r = await G.remove(G.find(shown), them.id);
     if (!r.ok) { $('removeLabel').textContent = "Can't connect. Try again later"; armed = ''; return; }
     person.close();
-    G.read(shown, todayKey()).then(got => { if (!page.open) return; if (got === 'gone') return page.close(); drawGroup(); });
+    G.read(shown, todayKey()).then(got => { if (!page.open) return; if (got === 'gone') { page.close(); return openGroups('list'); } drawGroup(); });
   });
   // How scoring works, first in the group's menu: the rule once, then what clean is in each
   // game, from the same rules the grades come from (groups.js)
@@ -1101,12 +1126,28 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     if (!r.ok) { note = "Can't leave without a connection."; return drawGroup(); }
     page.close();
   });
-  $('reportRow').addEventListener('click', async () => {
+  $('reportRow').addEventListener('click', () => {
     if (!reporting) { reporting = true; $('reportLabel').textContent = 'Tap again to report'; $('reportRow').classList.add('armed'); return; }
-    const r = await G.report(G.find(shown));
+    const g = G.find(shown);
+    sendReport('Report a Dailies group', `Group: ${g.name} (${g.id})\n\nWhat's wrong: `);
+    G.report(g);
     $('reportRow').classList.remove('armed');
-    $('reportLabel').textContent = r.ok ? 'Reported. Thank you' : "Can't connect. Try again later";
+    $('reportLabel').textContent = 'Reported. Thank you';
     setTimeout(() => showGroupMenu(false), 1600);
+  });
+  // Reports reach us by email, as Muster's do. If no mail app takes it, the app says so
+  // (noMail) and the address is shown to copy.
+  const SUPPORT = 'support@teloone.au';
+  const sendReport = (subject, body) => { location.href = `mailto:${SUPPORT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; };
+  const mailSheet = $('mailSheet');
+  function openNoMail() {
+    $('mailCopyLabel').textContent = 'Copy address';
+    if (!mailSheet.open) mailSheet.showModal();
+    tellBack();
+  }
+  $('mailCopy').addEventListener('click', () => {
+    toApp({ type: 'copy', text: SUPPORT });
+    $('mailCopyLabel').textContent = 'Address copied';
   });
   // Hidden people, each with a way to show them again.
   function drawHidden() {
@@ -1178,7 +1219,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   $('inviteShare').addEventListener('click', () => {
     const g = G.find(shown);
     if (!g || !inviteCode) return;
-    const text = `Join ${g.name} on Dailies: ${G.inviteLink(inviteCode)}`;
+    const text = `Join ${g.name} on Dailies: ${G.inviteLink(inviteCode)}, or enter the code ${inviteCode} in Dailies.`;
     /* ios:cut */ if (window.ladderApp) { /* ios:end */ return toApp({ type: 'share', title: 'Dailies', text }); /* ios:cut */ }
     if (navigator.share) return navigator.share({ text }).catch(() => {});
     navigator.clipboard.writeText(text).then(() => {
@@ -1187,7 +1228,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     }, () => {});
     /* ios:end */
   });
-  for (const d of [invite, nameSheet, agreeSheet, hiddenSheet]) {
+  for (const d of [invite, nameSheet, agreeSheet, hiddenSheet, mailSheet]) {
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
     d.addEventListener('close', tellBack);
   }
@@ -1293,6 +1334,18 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     bad.setAttribute('role', 'alert');
     if (v === 'list') {
       const parts = [];
+      // A group the server said this phone is no longer in: said once, until dismissed or closed.
+      for (const x of G.lost()) {
+        const line = el('div', 'gs-lost'), shut = el('button', 'icon-btn');
+        shut.type = 'button';
+        shut.dataset.act = 'dismiss';
+        shut.setAttribute('aria-label', 'Dismiss');
+        shut.innerHTML = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m4 4 10 10M14 4 4 14"/></svg>';
+        const words = el('p', '', `You’re no longer in ${x.name}.`);
+        words.setAttribute('role', 'status');
+        line.append(words, shut);
+        parts.push(line);
+      }
       if (!groups.length) {
         // The app's own mark, as the header draws it
         const hello = el('div', 'gs-welcome'), mark = el('div', 'gs-mark'), logo = document.querySelector('.brand svg').cloneNode(true);
@@ -1306,7 +1359,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
         const mine = el('nav', 'gs-cards');
         mine.setAttribute('aria-label', 'Your groups');
         mine.append(...groups.map(groupCard));
-        parts.push(mine);
+        parts.push(mine, el('p', 'gs-key', 'The number under a game is how many in the group have finished it today.'));
       }
       parts.push(groupsFoot(groups.length));
       body.replaceChildren(...parts);
@@ -1328,6 +1381,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       const f = gs.found, full = f.members >= G.MAX_MEMBERS, here = groups.some(g => g.code === gs.code);
       const parts = [el('p', 'kick', 'Join'), el('p', 'ask', f.name), el('p', 'count', people(f.members))];
       if (here) parts.push(el('p', 'gs-wait', 'You’re already in this group.'), go('Open it'));
+      else if (groups.length >= G.MAX_GROUPS) parts.push(el('p', 'gs-wait', `Leave a group to join ${f.name}.`));
       else if (full) parts.push(el('p', 'gs-wait', BAD.full));
       else parts.push(field('me', 'Your name', gs.me || G.myName(), G.NAME_MAX, { placeholder: 'Your name', enterKeyHint: 'done' }), go('Join'), bad);
       body.replaceChildren(form(...parts));
@@ -1348,7 +1402,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     return true;
   }
   $('groupsBack').addEventListener('click', () => { if (!groupsBack()) gsheet.close(); });
-  gsheet.addEventListener('close', tellBack);
+  gsheet.addEventListener('close', () => { G.clearLost(); tellBack(); });
   gsheet.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
@@ -1356,6 +1410,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     if (act === 'start') needAgree(() => { gs.linked = false; openGroups('me'); });
     else if (act === 'havecode') needAgree(() => { gs.linked = false; gs.code = ''; openGroups('code'); });
     else if (act.startsWith('open:')) { gsheet.close(); openGroup(act.slice(5)); }
+    else if (act === 'dismiss') { G.clearLost(); drawGroups(); }
   });
   // The code's tiles follow what's typed
   gsheet.addEventListener('input', e => {
@@ -1413,7 +1468,6 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   // A group's link opens this page as ?join=CODE in every edition: the site sends /g/CODE on
   // here, and the apps open it so when the link is opened on the phone, cold or running.
   function joinLink(code) {
-    if (G.list().length >= G.MAX_GROUPS) return openGroups('list');
     needAgree(() => {
       gs.code = code;
       gs.linked = true;

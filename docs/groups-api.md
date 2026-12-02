@@ -117,12 +117,12 @@ All under `https://dailies.teloone.au/api`. JSON in and out. Every refusal is
 | `POST /groups` | `{ name, me }` (group's name, your name) | `201 { id, name, me: { id, secret, name }, code, until }`; `me.name` is your name as the filter left it |
 | `GET /codes/:code` | | `200 { name, members }`: enough to confirm a join, nothing else. Counted guess: see limits |
 | `POST /codes/:code/join` | `{ me }` | `201 { id, name, me: { id, secret, name } }`. `409` full |
-| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, members: [{ id, name, since }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
+| `GET /groups/:id?week=YYYY-MM-DD` (a Monday) | | `200 { id, name, version, week, keeper, members: [{ id, name, since }], days: { day: { memberId: { game: result } } } }`, `ETag: "version"`; `304` with `If-None-Match` unchanged |
 | `PUT /groups/:id/days/:day` | `{ results: { game: result } }` | `200 { day, games }`: the games now recorded for you that day |
 | `PATCH /groups/:id` | `{ name }` | `200 { name }`. Anyone in the group may rename it; filtered; six renames of a group an hour |
 | `PATCH /groups/:id/me` | `{ name }` | `200 { name }` |
 | `DELETE /groups/:id/me` | | `200 { ok: true }`. Leaving erases you |
-| `DELETE /groups/:id/members/:memberId` | | `200 { ok: true }`. Anyone in the group may remove someone else; they are erased as if they had left. `404 no-member`; `400` for yourself (leave instead) |
+| `DELETE /groups/:id/members/:memberId` | | `200 { ok: true }`. Only the keeper may remove someone else (`403 not-keeper` otherwise); they are erased as if they had left. `404 no-member`; `400` for yourself (leave instead) |
 | `POST /groups/:id/code` | `{}` or `{ fresh: true }` | `200 { code, until }`: the live code as it is, or a new one once it has ended; `fresh` ends the old one at once (New code) |
 | `POST /groups/:id/report` | `{}`, or `{ member }` for one person | `202 { ok: true }`. `404 no-member` for anyone not in the group, or yourself |
 
@@ -133,6 +133,7 @@ All under `https://dailies.teloone.au/api`. JSON in and out. Every refusal is
 | 400 | `bad-request` | malformed (can't connect) |
 | 404 | `gone` | you are not in that group, or it is no more: **the only answer the phone forgets a group for** |
 | 404 | `no-code` | no group has that code |
+| 403 | `not-keeper` | only the keeper may remove someone |
 | 404 | `no-member` | no such person in the group |
 | 404 | `not-found` | no such route (can't connect) |
 | 405 | `not-allowed` | (can't connect) |
@@ -187,9 +188,21 @@ whole. Once theirs is recorded the group's version has moved on, so the next rea
 From a person's page (not your own): **Hide** drops their row from every board on this
 phone, kept in `groups.hidden` on the phone and nowhere else, until shown again from the
 group's menu (Hidden people, there only when someone is hidden). **Report** (a second tap
-confirms) sends `POST /report { member }` and then hides them. **Remove from group** (a
-second tap confirms) erases them from the group; their phone's next request is
-`404 gone`. Report group, in the group's menu, also asks for a second tap.
+confirms) sends `POST /report { member }`, opens an email to support@teloone.au naming
+the group (its name and id) and the person as shown, and then hides them; with no mail
+app, the app says `noMail` and the address is shown with Copy address. **Remove from
+group** (a second tap confirms) is offered only to the group's **keeper**: whoever
+started the group or, once they have left, whoever has been in it longest (first by join
+time; the week read names them as `keeper`). It erases the person from the group; their
+phone's next request is `404 gone`, and it says once in Groups "You're no longer in
+<group>." Report group, in the group's menu, also asks for a second tap and sends the
+same kind of email.
+
+Invite shares `Join <group> on Dailies: <link>, or enter the code <CODE> in Dailies.`, so
+someone who lands on the website can still type the code in the app.
+
+A week leaves a person's day blank only if it is still to come, or before they joined
+(`since`, in UTC) with no result on it: a day with a result always shows.
 
 ## Codes and links
 

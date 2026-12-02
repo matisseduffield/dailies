@@ -163,6 +163,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             Notices.replace(msg["items"] as? [[String: Any]] ?? [])
         case "openSettings":
             if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
+        case "copy":
+            if let text = msg["text"] as? String, !text.isEmpty, text.count <= 200 { UIPasteboard.general.string = text }
         default:
             break
         }
@@ -179,16 +181,11 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     }
 
     /// Opens a link outside the app. With no mail app set up, an email link
-    /// would do nothing, so the address is shown instead.
+    /// would do nothing, so the page is told and shows the address to copy.
     private func leave(to url: URL) {
         UIApplication.shared.open(url) { [weak self] opened in
-            guard !opened, url.scheme == "mailto", let self, self.presentedViewController == nil else { return }
-            let address = URLComponents(url: url, resolvingAgainstBaseURL: false)?.path ?? ""
-            guard !address.isEmpty else { return }
-            let alert = UIAlertController(title: "No mail app is set up", message: "Email \(address) from any device.", preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Copy address", style: .default) { _ in UIPasteboard.general.string = address })
-            alert.addAction(UIAlertAction(title: "OK", style: .cancel))
-            self.present(alert, animated: true)
+            guard !opened, url.scheme == "mailto", let self else { return }
+            self.send(["type": "noMail"])
         }
     }
 

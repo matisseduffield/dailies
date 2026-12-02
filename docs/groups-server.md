@@ -35,18 +35,27 @@ In a Terminal tab where wrangler is logged in, from `worker/`:
    page still load, then `/api/codes/BBBB` answers `{"error":"No such code"}`.
 5. `slugle` and `ladder` need nothing; redeploy them with the same file only when
    it changes, as before.
-6. When the Android fingerprints are known, fill `ANDROID_FINGERPRINTS` in
-   `worker/worker.js` and deploy again; until then `/.well-known/assetlinks.json` is 404.
-   Apple's file is live as soon as this is deployed (team `4CN49LRZ9H`, bundle
-   `com.matisseduffield.ladder`, paths `/g/*`).
+6. The link files are live as soon as this is deployed: Apple's (team `4CN49LRZ9H`,
+   bundle `com.matisseduffield.ladder`, paths `/g/*`) and Android's
+   (`ANDROID_FINGERPRINTS`: our release key and Google Play's app signing key).
 
-Workers Logs stay off. The Worker logs nothing itself.
+Workers Logs stay off (`[observability] enabled = false` in `wrangler.toml`). The Worker
+logs nothing itself.
+
+On any host but `dailies.teloone.au` (the `slugle` and `ladder` Workers, and the
+workers.dev addresses), a page (`/`, `/index.html`, a game's folder or page, a short game
+link, an invite `/g/CODE`) is sent on with a 301 to the same path on
+`https://dailies.teloone.au`, where Groups can reach its server. Everything else answers
+as before: `/now` (the apps' clock reads `dailies.matisseduffield.workers.dev/now`),
+`/app`, `/.well-known/*`, `/api/*`, and every file a page loads (scripts, styles, fonts,
+icons, `sw.js`, `manifest.json`), so installed pages and older apps see no change.
 
 Reports (of a group, or of one person: who reported, whom, and the names as they stood)
 are kept in the `reports` table by one function, `noteReport(env, report)` in
-`worker/worker.js`. It only stores them for now; telling the owner by email is to be wired
-into that function when the Worker is deployed. Nothing about reports is open to the
-public. To read them:
+`worker/worker.js`, and reach the owner by email: after the confirmation, the phone opens
+an email to support@teloone.au naming the group (its name and id) and, for a person, their
+name as shown (with no mail app, the address is shown to copy), as Muster's reports do.
+Nothing about reports is open to the public. To read the stored rows:
 `npx.cmd --yes wrangler@4 d1 execute dailies --remote --command "SELECT * FROM reports ORDER BY at DESC"`.
 To delete a group by hand, delete its rows from `results` (by its members' ids),
 `members`, `codes` and `groups`; its members' phones forget it on their next read
@@ -105,6 +114,13 @@ delays it by a day.
   (the phone has lost the secret that proves who it is); the data then goes by the
   90-day rule, and results after 35 days.
 
+## Who may remove someone
+
+Only the group's keeper: whoever started it or, once they have left, whoever has been in
+it longest. It is not stored: the keeper is the member with the earliest `joined_at`
+(then the earliest row), which is exactly the starter until they leave, and the week read
+says who it is (`keeper`). Anyone else is answered `403 not-keeper`.
+
 ## Limits
 
 - 20 members a group; bodies up to 2 KB.
@@ -122,8 +138,6 @@ so they are kept generous. What a determined person could still do: start ten gr
 day from each address they can use; guess codes ten an hour from each address (a
 botnet could find live codes, which only lets it join a group and see first names and
 results); invent good results within the ranges (the server can only check that they
-are possible); fill a group they joined with fake members up to 20; remove people from
-a group they joined, as anyone in it may (the others can report them, make a New code
-and carry on; a removed person can join again only with a live code); and make many
+are possible); fill a group they joined with fake members up to 20; and make many
 small requests that cost database reads. None of it reaches anyone's secret or
 another group's results.

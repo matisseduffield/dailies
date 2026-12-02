@@ -88,7 +88,7 @@ test('a 429 is "try again shortly", not "can\'t connect", JSON or not', async t 
 test('the page says the right thing for each of them', () => {
   const page = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
   assert.match(page, /note = got === 'net' \? "Can't connect\. These are the last results seen\." : got === 'many' \? 'Busy just now\. Try again shortly\.' : '';/);
-  assert.match(page, /if \(got === 'gone'\) return page\.close\(\);/);
+  assert.match(page, /if \(got === 'gone'\) \{ page\.close\(\); return openGroups\('list'\); \}/);
 });
 
 // ---------------------------------------------------------------- sending results

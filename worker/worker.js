@@ -45,16 +45,20 @@ const reading = request => {
 const APPLE_LINKS = {
   applinks: { details: [{ appIDs: ['4CN49LRZ9H.com.matisseduffield.ladder'], components: [{ '/': '/g/*' }] }] },
 };
-// TODO: the SHA-256 fingerprints of the keys the Android app is signed with, as
-// 'AB:CD:...': our own release key (keytool -list -v on the keystore) and, once it
-// is on Google Play, Play's app signing key (Play Console, App signing). Until
-// there is one, /.well-known/assetlinks.json answers 404 so no half-made file is
-// ever cached by a phone.
-const ANDROID_FINGERPRINTS = [];
+// The SHA-256 fingerprints of the keys the Android app is signed with: our own release
+// key (the GitHub builds), then Google Play's app signing key (the Play builds).
+const ANDROID_FINGERPRINTS = [
+  '99:51:23:22:7C:D8:A2:B0:3F:CB:94:4D:86:E4:66:98:78:43:E4:E4:75:69:3A:48:A1:77:D1:26:73:E3:A0:DD',
+  '5D:41:B0:7F:2A:8E:22:B5:24:41:76:E2:71:E6:0F:87:0E:E7:25:9B:CA:52:5E:FE:2C:D9:75:4C:25:B8:3D:B5',
+];
 const ANDROID_LINKS = [{
   relation: ['delegate_permission/common.handle_all_urls'],
   target: { namespace: 'android_app', package_name: 'com.matisseduffield.ladder', sha256_cert_fingerprints: ANDROID_FINGERPRINTS },
 }];
+const SITE_HOST = 'dailies.teloone.au';
+const SITE_HOSTS = new Set([SITE_HOST, 'localhost', '127.0.0.1']);
+// A page a person opens: the home page, a game's folder or page, a short game link, an invite.
+const isPage = p => p !== '/app' && p !== '/now' && (p === '/' || /^\/[a-z]+\/(index\.html)?$/.test(p) || /^\/[a-z]+$/.test(p) || p === '/index.html' || /^\/g\/[A-Za-z]{4}\/?$/.test(p));
 const linksFile = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600', ...HEADERS } });
 
 export default {
@@ -64,6 +68,12 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: HEADERS });
     if (url.pathname === '/app') return new Response(null, { status: 302, headers: { Location: APK, 'Cache-Control': 'no-store', ...HEADERS } });
     if (url.pathname === '/now') return new Response(reading(request), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...HEADERS } });
+    // The old addresses (the slugle and ladder Workers, and workers.dev) send a page on to the
+    // site, where Groups can reach its server. Only pages: /now, /app, /.well-known, /api and
+    // every file a page loads answer as they always have, for the apps and older pages.
+    if (!SITE_HOSTS.has(url.hostname) && isPage(url.pathname)) {
+      return new Response(null, { status: 301, headers: { Location: `https://${SITE_HOST}${url.pathname}${url.search}`, ...HEADERS } });
+    }
     // A group's invite link: the home page reads the code from ?join= and offers to join.
     const link = /^\/g\/([A-Za-z]{4})\/?$/.exec(url.pathname);
     if (link) return new Response(null, { status: 302, headers: { Location: `/?join=${link[1].toUpperCase()}`, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', ...HEADERS } });
@@ -398,8 +408,9 @@ async function readWeek(db, group, week) {
     ((days[r.day] ||= {})[r.member_id] ||= {})[r.game] = { g: r.g, ...(score || {}) };
   }
   // Ids, names and the day each joined (the Week leaves the days before it blank): never a
-  // secret, or anything about a phone.
-  return { id: group.group_id, name: group.group_name, version: group.version, week, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
+  // secret, or anything about a phone. The keeper, who alone may remove someone, is whoever
+  // has been in the group longest: first in join order.
+  return { id: group.group_id, name: group.group_name, version: group.version, week, keeper: members[0] ? members[0].id : null, members: members.map(m => ({ id: m.id, name: m.name, since: m.since })), days };
 }
 
 // Erases a member: their results, then them. The group's version moves on.
@@ -517,9 +528,12 @@ async function api(request, env, url, body, now) {
     return [200, { ok: true }];
   }
   if (other) {
-    // Anyone in the group may remove someone else from it, as in Muster. They are erased as
-    // if they had left, and their phone's next request is told the group is gone.
+    // Only the keeper may remove someone else: whoever started the group or, once they have
+    // left, whoever has been in it longest (first by join time, as the week lists them). The
+    // one removed is erased as if they had left, and their phone is told the group is gone.
     if (other === member.id) refuse(400, 'To leave, leave', 'bad-request');
+    const keeper = await db.prepare('SELECT id FROM members WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1').bind(groupId).first();
+    if (!keeper || keeper.id !== member.id) refuse(403, 'Only the keeper can remove someone', 'not-keeper');
     if (!await db.prepare('SELECT 1 AS here FROM members WHERE id = ? AND group_id = ?').bind(other, groupId).first()) refuse(404, 'No such person', 'no-member');
     await db.batch(erase(db, other, groupId, now));
     return [200, { ok: true }];

@@ -243,7 +243,7 @@ test('a week reads members, days and the version, with an ETag and 304 when unch
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('ETag'), `"${r.body.version}"`);
   assert.deepEqual(r.body, {
-    id: g.id, name: 'Thursday lot', version: 4, week: MONDAY,
+    id: g.id, name: 'Thursday lot', version: 4, week: MONDAY, keeper: g.me.id,
     members: [{ id: g.me.id, name: 'Sam', since: TODAY }, { id: you.me.id, name: 'Mia', since: TODAY }],
     // Sam has no Reach of their own yesterday, so Mia's comes as its grade alone.
     days: { [TODAY]: { [g.me.id]: { hunch: GOOD.hunch, sorted: { g: 1 } } }, [addDays(TODAY, -1)]: { [you.me.id]: { reach: { g: 2 } } } },
@@ -569,32 +569,46 @@ test('reports are kept by one function, noteReport, and nothing new is open to t
   }
 });
 
-test('anyone in a group may remove someone else; their results go, and their phone is told the group is gone', { skip }, async t => {
-  const { start, join, put, call, week, db } = await setup(t);
+test('only the keeper may remove someone: the starter, then whoever has been in longest', { skip }, async t => {
+  const { start, join, put, call, week, db, tick } = await setup(t);
   const g = await start();
-  const mia = await join(g.code, 'Mia', '10.5.5.1'), ben = await join(g.code, 'Ben', '10.5.5.2');
+  const mia = await join(g.code, 'Mia', '10.5.5.1');
+  tick(1000);
+  const ben = await join(g.code, 'Ben', '10.5.5.2');
+  tick(1000);
+  const ivy = await join(g.code, 'Ivy', '10.5.5.4');
   await put(g.id, mia.me, { hunch: GOOD.hunch });
+  // The week says who the keeper is.
+  assert.equal((await week(g.id, ben.me)).body.keeper, g.me.id);
+  // Anyone else is turned away, and nothing changes.
+  const no = await call('DELETE', `/api/groups/${g.id}/members/${mia.me.id}`, { auth: ben.me });
+  assert.deepEqual([no.status, no.body], [403, { error: 'Only the keeper can remove someone', code: 'not-keeper' }]);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM members WHERE id = ?').get(mia.me.id).n, 1);
+  // The keeper may: their results go, and their phone is told the group is gone.
   const v = (await week(g.id, g.me)).body.version;
-  const r = await call('DELETE', `/api/groups/${g.id}/members/${mia.me.id}`, { auth: ben.me });
+  const r = await call('DELETE', `/api/groups/${g.id}/members/${mia.me.id}`, { auth: g.me });
   assert.deepEqual([r.status, r.body], [200, { ok: true }]);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM results WHERE member_id = ?').get(mia.me.id).n, 0);
   const board = (await week(g.id, g.me)).body;
-  assert.deepEqual(board.members.map(m => m.name), ['Sam', 'Ben']);
+  assert.deepEqual(board.members.map(m => m.name), ['Sam', 'Ben', 'Ivy']);
   assert.equal(board.version, v + 1);
   for (const asked of [week(g.id, mia.me), put(g.id, mia.me, { sorted: { g: 1 } })]) {
     const gone = await asked;
     assert.deepEqual([gone.status, gone.body], [404, { error: 'No such group', code: 'gone' }]);
   }
   // Again, someone unknown, or someone in another group: no such person. Yourself: leave instead.
-  const other = await start('Other', 'Ivy', '10.5.5.3');
+  const other = await start('Other', 'Zed', '10.5.5.3');
   for (const id of [mia.me.id, 'n'.repeat(16), other.me.id]) {
-    const no = await call('DELETE', `/api/groups/${g.id}/members/${id}`, { auth: g.me });
-    assert.deepEqual([no.status, no.body.code], [404, 'no-member'], id);
+    const none = await call('DELETE', `/api/groups/${g.id}/members/${id}`, { auth: g.me });
+    assert.deepEqual([none.status, none.body.code], [404, 'no-member'], id);
   }
   assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${g.me.id}`, { auth: g.me })).status, 400);
-  assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${ben.me.id}`, { auth: other.me })).status, 404);
   assert.equal((await call('GET', `/api/groups/${g.id}/members/${ben.me.id}`, { auth: g.me })).status, 405);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM members WHERE id = ?').get(ben.me.id).n, 1);
+  // The starter leaves: the keeper is now whoever has been in longest.
+  await call('DELETE', `/api/groups/${g.id}/me`, { auth: g.me });
+  assert.equal((await week(g.id, ivy.me)).body.keeper, ben.me.id);
+  assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${ben.me.id}`, { auth: ivy.me })).status, 403);
+  assert.equal((await call('DELETE', `/api/groups/${g.id}/members/${ivy.me.id}`, { auth: ben.me })).status, 200);
 });
 
 test('a rename goes through the word filter, and a group is renamed six times an hour at most', { skip }, async t => {
@@ -818,21 +832,53 @@ test('an invite link goes on to the home page, which offers to join', { skip }, 
   assert.equal((await worker.fetch(new Request('https://dailies.teloone.au/g/BXMT', { method: 'POST' }))).status, 405);
 });
 
-test('the apps\' link files: Apple\'s names the app for /g/*; Android\'s is 404 until its fingerprints are filled in', { skip }, async () => {
+test('the apps\' link files: Apple\'s names the app for /g/*; Android\'s names both its signing keys', { skip }, async () => {
   const worker = await load();
   const r = await worker.fetch(new Request('https://dailies.teloone.au/.well-known/apple-app-site-association'));
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('Content-Type'), 'application/json');
   assert.deepEqual(await r.json(), { applinks: { details: [{ appIDs: ['4CN49LRZ9H.com.matisseduffield.ladder'], components: [{ '/': '/g/*' }] }] } });
-  const source = fs.readFileSync(path.join(__dirname, '../worker/worker.js'), 'utf8');
-  const filled = !/const ANDROID_FINGERPRINTS = \[\];/.test(source);
   const a = await worker.fetch(new Request('https://dailies.teloone.au/.well-known/assetlinks.json'));
-  if (!filled) assert.equal(a.status, 404);
-  else {
-    const body = await a.json();
-    assert.equal(body[0].target.package_name, 'com.matisseduffield.ladder');
-    for (const f of body[0].target.sha256_cert_fingerprints) assert.match(f, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  assert.equal(a.status, 200);
+  assert.equal(a.headers.get('Content-Type'), 'application/json');
+  assert.deepEqual(await a.json(), [{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: 'com.matisseduffield.ladder', sha256_cert_fingerprints: [
+      '99:51:23:22:7C:D8:A2:B0:3F:CB:94:4D:86:E4:66:98:78:43:E4:E4:75:69:3A:48:A1:77:D1:26:73:E3:A0:DD',
+      '5D:41:B0:7F:2A:8E:22:B5:24:41:76:E2:71:E6:0F:87:0E:E7:25:9B:CA:52:5E:FE:2C:D9:75:4C:25:B8:3D:B5',
+    ] },
+  }]);
+});
+
+test('the old addresses send pages on to the site, and keep answering everything the apps and older pages ask for', { skip }, async t => {
+  const worker = await load();
+  t.mock.method(globalThis, 'fetch', async () => new Response('x', { status: 200 }));
+  const get = (host, p) => worker.fetch(new Request(`https://${host}${p}`));
+  for (const host of ['slugle.matisseduffield.workers.dev', 'ladder.matisseduffield.workers.dev', 'dailies.matisseduffield.workers.dev']) {
+    for (const p of ['/', '/index.html', '/slugle/', '/slugle/index.html', '/slugle', '/g/BXMT', '/?join=BXMT']) {
+      const r = await get(host, p);
+      assert.equal(r.status, 301, `${host}${p}`);
+      assert.equal(r.headers.get('Location'), `https://dailies.teloone.au${p}`);
+    }
+    // As before: the clock the apps read, the APK link, the link files, the API, and every file a page loads.
+    assert.equal((await get(host, '/now')).status, 200);
+    assert.ok((await get(host, '/app')).headers.get('Location').endsWith('/Dailies.apk'));
+    assert.equal((await get(host, '/.well-known/apple-app-site-association')).status, 200);
+    for (const p of ['/shared.css', '/clock.js?v=4', '/sw.js', '/manifest.json', '/slugle/words.js', '/fonts/hanken-grotesk-latin.woff2', '/icons/icon-192.png']) assert.equal((await get(host, p)).status, 200, `${host}${p}`);
+    assert.equal((await worker.fetch(new Request(`https://${host}/api/codes/BXMT`), {})).status, 503);
   }
+  // The site itself, and a computer's own test server, are not sent anywhere.
+  assert.equal((await get('dailies.teloone.au', '/')).status, 200);
+  assert.equal((await get('localhost', '/slugle/')).status, 200);
+});
+
+test('wrangler.toml keeps logs off, the workers.dev address on, and only dailies.teloone.au as its domain', () => {
+  const toml = fs.readFileSync(path.join(__dirname, '../worker/wrangler.toml'), 'utf8').replace(/\r/g, '');
+  assert.match(toml, /\n\[observability\]\nenabled = false\n/);
+  assert.match(toml, /\nworkers_dev = true\b/);
+  assert.match(toml, /\nroutes = \[\{ pattern = "dailies\.teloone\.au", custom_domain = true \}\]\n/);
+  assert.equal((toml.match(/pattern =/g) || []).length, 1);
+  assert.match(toml, /database_id = "TO-BE-CREATED"/);
 });
 
 // ---------------------------------------------------------------- housekeeping
@@ -957,8 +1003,9 @@ test('the Worker answers a scripted conversation exactly as the stand-in server 
     await say('report a person', 'POST', `/groups/${a.id}/report`, { member: c.me.id }, b.me);
     await say('report yourself', 'POST', `/groups/${a.id}/report`, { member: b.me.id }, b.me);
     await say('remove yourself', 'DELETE', `/groups/${a.id}/members/${b.me.id}`, undefined, b.me);
-    await say('remove a person', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, b.me);
-    await say('remove them again', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, b.me);
+    await say('remove, not the keeper', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, b.me);
+    await say('remove a person', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, a.me);
+    await say('remove them again', 'DELETE', `/groups/${a.id}/members/${c.me.id}`, undefined, a.me);
     await say('the removed read', 'GET', `/groups/${a.id}?week=${monday}`, undefined, c.me);
     await say('new code', 'POST', `/groups/${a.id}/code`, { fresh: true }, a.me);
     await say('the old code after', 'GET', `/codes/${a.code}`);
