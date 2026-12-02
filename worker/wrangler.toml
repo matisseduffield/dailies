@@ -1,0 +1,22 @@
+# The `dailies` Worker with Groups' database. Nothing here is a secret.
+# Steps are in docs/groups-server.md. In a Terminal tab, from this folder:
+#   $env:CI = 'true'; npx.cmd --yes wrangler@4 deploy --config wrangler.toml
+# The `slugle` and `ladder` Workers run the same worker.js with no bindings, as
+# before (their /api answers 503); they are not deployed from this file.
+name = "dailies"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+no_bundle = true
+workers_dev = true          # https://dailies.matisseduffield.workers.dev still works
+preview_urls = false
+keep_vars = true
+routes = [{ pattern = "dailies.teloone.au", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dailies"
+database_id = "TO-BE-CREATED"   # from `wrangler d1 create dailies`
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["30 3 * * *"]          # Groups' housekeeping, once a day
