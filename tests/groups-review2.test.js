@@ -142,7 +142,8 @@ test('the privacy manifest declares what Groups collects, linked, not for tracki
   assert.match(xml, /NSPrivacyAccessedAPICategorySystemBootTime<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>35F9\.1<\/string><\/array>/);
   const types = [...xml.matchAll(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>(\w+)<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string><\/array>/g)].map(m => m[1]);
   assert.deepEqual(types, ['NSPrivacyCollectedDataTypeName', 'NSPrivacyCollectedDataTypeGameplayContent', 'NSPrivacyCollectedDataTypeOtherUserContent', 'NSPrivacyCollectedDataTypeUserID']);
-  // No UserDefaults in the Swift, so no reason for it
+  // UserDefaults only in the App Store update check, which keeps its own dates in it (CA92.1)
   for (const f of ['ios/App/App.swift', 'ios/App/Clock.swift', 'ios/Shell/Shell.swift']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /UserDefaults/, f);
-  assert.doesNotMatch(xml, /CA92\.1|UserDefaults/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'ios/App/StoreUpdate.swift'), 'utf8'), /UserDefaults/);
+  assert.match(xml, /NSPrivacyAccessedAPICategoryUserDefaults<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>CA92\.1<\/string><\/array>/);
 });

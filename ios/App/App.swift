@@ -13,7 +13,10 @@ enum App {
         background: UIColor(named: "Page") ?? .systemBackground
     )
 
-    static func launched() { Clock.check { Shell.current?.run(Page.retake) } }
+    static func launched() {
+        Clock.check { Shell.current?.run(Page.retake) }
+        StoreUpdate.watch()
+    }
 
     static func setUp(_ shell: Shell) {
         shell.scripts = [Page.script]

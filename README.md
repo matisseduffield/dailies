@@ -237,7 +237,9 @@ letter at a time, and every step has to be a word.
 - Today / Practice tabs: practice ladders are random, short (par 4 to 5),
   medium (6 to 7) or long (8 to 9); New ladder picks the length.
 - How to play (top bar) opens by itself on the first visit.
-- Android app: self-updating from the public `dailies-releases` repo.
+- Android app: Play builds use Google Play's own update prompt; the APK from
+  `dailies-releases` checks there for a newer version and points to Google Play.
+  The iPhone app asks the App Store once a day (`ios/App/StoreUpdate.swift`).
 - In a browser: https://dailies.teloone.au (shared results link here, as
   `dailies.teloone.au/slugle`, so friends can play without the app; `/app` gets
   the APK). The old https://dailies.matisseduffield.workers.dev still works.
@@ -327,11 +329,11 @@ new game folder, has to be added there. Both iOS workflows run it before XcodeGe
   short link (`/slugle`) on to its page. No bindings; deployed by hand when it changes,
   not on every release.
 - `app/`: Kotlin WebView wrapper (`com.matisseduffield.ladder`) that bundles
-  `web/` as assets, with the self-updater from Tally and Bureau.
+  `web/` as assets. Update prompts are in `app/src/play` and `app/src/github`.
 
 ## Releasing
 
 Commit, then push an annotated `v*` tag. Actions builds a signed APK and
 publishes it with `latest.json` to `dailies-releases`; the tag message's `- `
-lines become the "What's new" notes in the app. When `lib.js` or a game's data
+lines become the release notes on GitHub. When `lib.js` or a game's data
 changes, bump its `?v=` in `index.html` so browsers don't mix old and new.

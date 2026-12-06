@@ -59,14 +59,15 @@ android {
         }
     }
 
-    // Two distribution channels: "github" self-updates from the public releases
-    // repo; "play" ships without the self-updater (Play policy forbids apps
-    // updating themselves) and updates through the store instead.
+    // Two distribution channels: "play" uses Google Play's own update prompt;
+    // "github" (the APK on the releases page) only checks the public releases
+    // repo for a newer version and sends people to Google Play for it.
     flavorDimensions += "dist"
     productFlavors {
         create("github") {
             dimension = "dist"
-            buildConfigField("boolean", "SELF_UPDATER", "true")
+            // The page's own update card is off: the prompt is native and points to Play.
+            buildConfigField("boolean", "SELF_UPDATER", "false")
         }
         create("play") {
             dimension = "dist"
@@ -90,4 +91,6 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.webkit)
+    // Play builds: Google Play's own update prompt.
+    "playImplementation"(libs.play.app.update)
 }

@@ -1,222 +1,79 @@
 package com.matisseduffield.ladder.updates
 
 import android.app.AlertDialog
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import android.widget.Toast
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.webkit.WebViewFeature
 import com.matisseduffield.ladder.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.EOFException
 import java.io.File
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import javax.net.ssl.SSLException
+import org.json.JSONObject
 
 /**
- * The self-updater's side of MainActivity: when to check, the page's update
- * card, and the dialog fallback. The play flavor has a class of the same name
- * whose methods do nothing, so main code compiles for both.
+ * Copies installed from the APK on GitHub: when a newer version is out, a plain
+ * prompt sends people to Google Play for it. Updates come only from the store
+ * now; this copy no longer downloads or installs anything itself.
  */
-class AppUpdates(
-    private val activity: ComponentActivity,
-    private val send: (JSONObject) -> Unit,
-) {
+@Suppress("UNUSED_PARAMETER")
+class AppUpdates(private val activity: ComponentActivity, send: (JSONObject) -> Unit) {
     private companion object {
         const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
-        const val NO_CONNECTION = "No connection. Try again with better signal."
-
-        // A dropped or missing connection (no host, timed out, refused, reset, cut
-        // off mid-file) says so plainly, wherever it is in the cause chain. Anything
-        // else (a full phone, a bad checksum or HTTP status) keeps its own words.
-        fun downloadError(e: Exception): String {
-            val offline = generateSequence<Throwable>(e) { it.cause }.take(5).any {
-                it is UnknownHostException || it is SocketTimeoutException || it is SocketException ||
-                    it is SSLException || it is EOFException
-            }
-            return if (offline) NO_CONNECTION else e.message ?: "The download didn't finish."
-        }
     }
 
     private var lastUpdateCheck = 0L
-    private var updatePromptOpen = false
-    private val bridgeSupported by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) }
-    private var pendingUpdate: UpdateManager.UpdateInfo? = null
-    private var installing = false
+    private var promptOpen = false
+
+    // "Not now" holds for as long as the app stays running.
+    private var declined = 0
 
     /** Call from onCreate. [firstCreate] is false when the activity is being rebuilt. */
     fun start(firstCreate: Boolean) {
-        // A downloaded update has done its job once the new version is running.
+        // Left behind by the old self-updater.
         if (firstCreate) {
             activity.lifecycleScope.launch(Dispatchers.IO) { File(activity.cacheDir, "updates").deleteRecursively() }
         }
-
-        activity.lifecycleScope.launch {
-            UpdateManager.installError.collect { message ->
-                if (message != null) {
-                    if (installing) {
-                        installing = false
-                        sendUpdateState("failed") { put("message", message) }
-                    } else {
-                        Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
-                    }
-                    UpdateManager.installError.value = null
-                }
-            }
-        }
     }
 
-    fun onResume() = maybeCheckForUpdate()
-
-    /** The page has said hello: show it anything found before it was listening. */
-    fun onPageReady() {
-        pendingUpdate?.let { sendUpdateCard(it) }
-    }
-
-    fun installPending() {
-        pendingUpdate?.let { installFromCard(it) }
-    }
-
-    // ---- update card ----
-    // With the bridge, updates appear as a card in the page; the system dialog
-    // below is only the fallback for WebViews without it.
-
-    private fun onUpdateAvailable(info: UpdateManager.UpdateInfo) {
-        if (!bridgeSupported) {
-            if (!updatePromptOpen) offerUpdate(info)
-            return
-        }
-        pendingUpdate = info
-        sendUpdateCard(info) // no-op until the page has said hello; "hello" sends it then
-    }
-
-    private fun sendUpdateCard(info: UpdateManager.UpdateInfo) {
-        if (installing) return
-        send(
-            JSONObject()
-                .put("type", "update")
-                .put("state", "available")
-                .put("version", info.versionName)
-                .put("size", info.sizeBytes)
-                .put("notes", JSONArray(info.notes)),
-        )
-    }
-
-    private fun sendUpdateState(state: String, extra: JSONObject.() -> Unit = {}) {
-        activity.runOnUiThread { send(JSONObject().put("type", "update").put("state", state).apply(extra)) }
-    }
-
-    private fun installFromCard(info: UpdateManager.UpdateInfo) {
-        if (installing) return
-        installing = true
-        activity.lifecycleScope.launch {
-            try {
-                var lastPct = -1
-                val apk = try {
-                    UpdateManager.download(activity, info) { fraction ->
-                        val pct = (fraction * 100).toInt()
-                        if (pct != lastPct) {
-                            lastPct = pct
-                            sendUpdateState("downloading") { put("progress", fraction.toDouble()) }
-                        }
-                    }
-                } catch (e: Exception) {
-                    installing = false
-                    sendUpdateState("failed") { put("message", downloadError(e)) }
-                    return@launch
-                }
-                sendUpdateState("installing")
-                UpdateManager.install(activity, apk)
-            } catch (e: Exception) {
-                installing = false
-                sendUpdateState("failed") { put("message", e.message ?: "The update didn't install.") }
-            }
-        }
-    }
-
-    /** Result of a check the page asked for: "available", "latest" or "failed". */
-    private fun sendUpdateStatus(state: String) {
-        send(JSONObject().put("type", "updateStatus").put("state", state))
-    }
-
-    fun checkNow() {
-        lastUpdateCheck = System.currentTimeMillis()
-        activity.lifecycleScope.launch {
-            when (val result = UpdateManager.check()) {
-                is UpdateManager.CheckResult.Available -> {
-                    sendUpdateStatus("available")
-                    onUpdateAvailable(result.info)
-                }
-                UpdateManager.CheckResult.UpToDate -> sendUpdateStatus("latest")
-                is UpdateManager.CheckResult.Failed -> sendUpdateStatus("failed")
-            }
-        }
-    }
-
-    private fun maybeCheckForUpdate() {
+    fun onResume() {
         val now = System.currentTimeMillis()
-        if (updatePromptOpen || now - lastUpdateCheck < CHECK_INTERVAL_MS) return
+        if (promptOpen || now - lastUpdateCheck < CHECK_INTERVAL_MS) return
         lastUpdateCheck = now
         activity.lifecycleScope.launch {
-            val result = UpdateManager.check()
-            if (result is UpdateManager.CheckResult.Available && !activity.isFinishing) onUpdateAvailable(result.info)
+            val code = UpdateManager.newerVersion() ?: return@launch
+            if (!activity.isFinishing && !promptOpen && code != declined) offer(code)
         }
     }
 
-    private fun offerUpdate(info: UpdateManager.UpdateInfo) {
-        updatePromptOpen = true
+    // The page's update card and its Check for updates are for the old self-updater: nothing to do.
+    fun onPageReady() = Unit
+    fun installPending() = Unit
+    fun checkNow() = Unit
+
+    private fun offer(code: Int) {
+        promptOpen = true
         AlertDialog.Builder(activity)
             .setTitle("Update available")
-            .setMessage("Dailies ${info.versionName} is ready to install. You have ${BuildConfig.VERSION_NAME}.")
-            .setPositiveButton("Update") { _, _ -> runUpdate(info) }
-            .setNegativeButton("Later", null)
-            .setOnDismissListener { updatePromptOpen = false }
+            .setMessage(
+                "A new version of Dailies is available on Google Play.\n\n" +
+                    "This copy wasn't installed from Google Play, so Play can't update it. Uninstall it, " +
+                    "then install Dailies from Google Play. Your streaks and stats on this phone won't carry over.",
+            )
+            .setPositiveButton("Open Google Play") { _, _ -> openPlay() }
+            .setNegativeButton("Not now") { _, _ -> declined = code }
+            .setOnDismissListener { promptOpen = false }
             .show()
     }
 
-    private fun runUpdate(info: UpdateManager.UpdateInfo) {
-        val pad = (24 * activity.resources.displayMetrics.density).toInt()
-        val bar = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            isIndeterminate = info.sizeBytes <= 0
-        }
-        val box = FrameLayout(activity).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(bar)
-        }
-        val progress = AlertDialog.Builder(activity)
-            .setTitle("Downloading ${info.versionName}")
-            .setView(box)
-            .setCancelable(false)
-            .show()
-
-        activity.lifecycleScope.launch {
-            try {
-                val apk = try {
-                    UpdateManager.download(activity, info) { fraction ->
-                        activity.runOnUiThread { bar.progress = (fraction * 100).toInt() }
-                    }
-                } catch (e: Exception) {
-                    progress.dismiss()
-                    Toast.makeText(activity, downloadError(e), Toast.LENGTH_LONG).show()
-                    return@launch
-                }
-                progress.dismiss()
-                UpdateManager.install(activity, apk)
-            } catch (e: Exception) {
-                progress.dismiss()
-                Toast.makeText(
-                    activity,
-                    "Update failed: ${e.message ?: "unknown error"}",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+    private fun openPlay() {
+        val id = BuildConfig.APPLICATION_ID
+        val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id")).setPackage("com.android.vending")
+        try {
+            activity.startActivity(store)
+        } catch (_: ActivityNotFoundException) {
+            runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$id"))) }
         }
     }
 }
