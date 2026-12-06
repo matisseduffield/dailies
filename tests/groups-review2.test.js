@@ -147,8 +147,8 @@ test('the privacy manifest declares what Groups and accounts collect, linked, no
   for (const f of ['ios/App/App.swift', 'ios/App/Clock.swift', 'ios/Shell/Shell.swift']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /UserDefaults/, f);
   assert.match(fs.readFileSync(path.join(ROOT, 'ios/Shared/WidgetState.swift'), 'utf8'), /UserDefaults\(suiteName: group\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'ios/Shared/WidgetState.swift'), 'utf8'), /UserDefaults\.standard/);
-  for (const f of ['ios/App/PrivacyInfo.xcprivacy', 'ios/Widget/PrivacyInfo.xcprivacy']) {
-    assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /NSPrivacyAccessedAPICategoryUserDefaults<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>1C8F\.1<\/string><\/array>/, f);
-  }
-  assert.doesNotMatch(xml, /CA92\.1/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'ios/Widget/PrivacyInfo.xcprivacy'), 'utf8'), /NSPrivacyAccessedAPICategoryUserDefaults<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>1C8F\.1<\/string><\/array>/);
+  // The app also keeps the App Store update check's dates in UserDefaults.standard (CA92.1).
+  assert.match(fs.readFileSync(path.join(ROOT, 'ios/App/StoreUpdate.swift'), 'utf8'), /UserDefaults\.standard/);
+  assert.match(xml, /NSPrivacyAccessedAPICategoryUserDefaults<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>1C8F\.1<\/string><string>CA92\.1<\/string><\/array>/);
 });

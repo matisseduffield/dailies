@@ -15,11 +15,12 @@
 			<array><string>35F9.1</string></array>
 		</dict>
 		<dict>
-			<!-- The home screen widget's copy of today's games, in the app group it shares with the app. -->
+			<!-- The home screen widget's copy of today's games, in the app group it shares with the app (1C8F.1),
+			     and the App Store update check's own dates (CA92.1). -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
-			<array><string>1C8F.1</string></array>
+			<array><string>1C8F.1</string><string>CA92.1</string></array>
 		</dict>
 	</array>
 	<key>NSPrivacyCollectedDataTypes</key>
