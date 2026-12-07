@@ -17,7 +17,7 @@
 <!-- ios:end -->
 <title>Slugle</title>
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../shared.css?v=5">
+<link rel="stylesheet" href="../shared.css?v=6">
 <!-- ios:cut -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1024 1024%22><defs><clipPath id=%22up%22><rect width=%221024%22 height=%22478%22/></clipPath><clipPath id=%22sun%22><circle cx=%22512%22 cy=%22556%22 r=%22276%22/></clipPath></defs><rect width=%221024%22 height=%221024%22 rx=%22224%22 fill=%22%2318296A%22/><g clip-path=%22url(%23up)%22><circle cx=%22512%22 cy=%22556%22 r=%22276%22 fill=%22%23FFD034%22/><g clip-path=%22url(%23sun)%22><circle cx=%22652%22 cy=%22676%22 r=%22300%22 fill=%22%23F7C21C%22/></g></g><rect x=%22164%22 y=%22528%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%236C86DE%22/><rect x=%22164%22 y=%22506%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%238FA8FA%22/><rect x=%22404%22 y=%22528%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%23B9B9BF%22/><rect x=%22404%22 y=%22506%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%23ECECEE%22/><rect x=%22644%22 y=%22528%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%232F4FC0%22/><rect x=%22644%22 y=%22506%22 width=%22216%22 height=%22216%22 rx=%2240%22 fill=%22%234A6DE8%22/></svg>">
 <!-- ios:end -->
@@ -268,7 +268,7 @@
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
 <!-- ios:end -->
-<script src="../next.js?v=11"></script>
+<script src="../next.js?v=12"></script>
 <script>
 (() => {
   const L = window.LadderLib, D = window.LadderWords;
@@ -474,9 +474,13 @@
     $('todayDot').hidden = onToday || todayDone();
     const meta = $('meta');
     const label = daily ? `No. ${view} · ${shortDate(view)}` : 'New ladder';
+    // Its weekday can drop out when the header is short of room (next.js).
+    const shown = daily && typeof dateParts === 'function' ? [`No. ${view} · `, ...dateParts(dayFormat, dateOf(view))] : [label];
     // Day 1 has nothing before it, so the date only opens past ladders after that.
-    if (daily && today < 2) return meta.replaceChildren(label);
-    const b = el('button', 'meta-btn', label);
+    if (daily && today < 2) return meta.replaceChildren(...shown);
+    const b = el('button', 'meta-btn'), words = el('span');
+    words.append(...shown);
+    b.append(words);
     b.type = 'button';
     b.setAttribute('aria-haspopup', 'dialog');
     if (daily) b.setAttribute('aria-label', `${label}. Past ladders`);

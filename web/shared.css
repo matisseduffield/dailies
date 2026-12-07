@@ -165,6 +165,8 @@ a.brand:active > svg:first-child, .top .icon-btn:active, .sheet-head .icon-btn:a
 .meta .link { font-size: .84rem; }
 /* Beside the tabs, the date wraps rather than running off a phone with large text */
 .modes .meta { min-width: 0; white-space: normal; text-align: right; }
+/* With no room for the whole date on one line, the weekday goes (next.js) */
+.meta.short .weekday { display: none; }
 /* The date opens past ladders; New ladder opens the lengths */
 .meta-btn { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 0; background: none; border: 0; font-size: .84rem; color: var(--muted); }
 .meta-btn::after { content: ""; position: absolute; inset: -12px -8px; }

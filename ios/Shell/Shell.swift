@@ -65,9 +65,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
           window.\(config.bridge) = { postMessage: s => out.postMessage(String(s)), onmessage: null };
         })();
         """
-        for source in [Shell.restore, bridge, Shell.feel] + scripts where !source.isEmpty {
-            content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
+        pageScripts = [Shell.restore, bridge, Shell.feel] + scripts
+        addScripts(to: content)
 
         web = WKWebView(frame: view.bounds, configuration: setup)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -86,9 +85,34 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         view.addSubview(web)
         web.load(URLRequest(url: url(first ?? config.start)))
 
+        // The phone's text size changed in Settings: pages from now on, and the one up.
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (shell: Shell, _: UITraitCollection) in
+            shell.addScripts(to: shell.web.configuration.userContentController)
+            shell.run(Shell.textSize())
+        }
+
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(resigned), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(active), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    private var pageScripts: [String] = []
+
+    /// Every page's scripts, put in again whole when the text size changes.
+    private func addScripts(to content: WKUserContentController) {
+        content.removeAllUserScripts()
+        for source in pageScripts + [Shell.textSize()] where !source.isEmpty {
+            content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
+    /// The phone's text size (Settings, Display & Brightness, Text Size), as the Android
+    /// app follows its font size: the pages' text grows or shrinks with it and the layout
+    /// stays. As a percentage of the usual size, the body text's 17 points.
+    static func textSize() -> String {
+        let body = UIFont.preferredFont(forTextStyle: .body).pointSize
+        let percent = min(200, max(80, Int((body / 17 * 100).rounded())))
+        return "document.documentElement.style.setProperty('-webkit-text-size-adjust', '\(percent)%');"
     }
 
     /// What makes the pages sit like an app: no pinch or double-tap zoom, no

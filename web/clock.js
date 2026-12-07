@@ -88,7 +88,9 @@
     if (shown !== today) return `Next ${noun} is out`;
     const at = now();
     const mins = Math.max(1, Math.ceil((new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1) - at) / 6e4));
-    return `Next ${noun} in ${mins >= 60 ? `${Math.floor(mins / 60)} h ` : ''}${mins % 60} min`;
+    const h = Math.floor(mins / 60), m = mins % 60;
+    // A whole hour is said as one: 2 h, not 2 h 0 min.
+    return `Next ${noun} in ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')}`;
   }
 
   const Clock = { now, wall, playing, hold, keep: keepDay, untilNext };
