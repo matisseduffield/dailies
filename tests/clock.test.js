@@ -80,7 +80,21 @@ test('a game finished before midnight lets the new day in', () => {
 
 test('the result says the next game is out while a held day is up', () => {
   assert.strictEqual(Clock.untilNext('word', 4, 5), 'Next word is out');
-  assert.match(Clock.untilNext('word', 5, 5), /^Next word in (\d+ h )?\d+ min$/);
+  assert.match(Clock.untilNext('word', 5, 5), /^Next word in (\d+ h( \d+ min)?|\d+ min)$/);
+});
+
+test('the countdown says a whole hour as one', () => {
+  const read = h => { globalThis.ladderClock = { read: () => JSON.stringify({ now: Date.UTC(2026, 10, 9, h - 11, 0), offset: 660 }) }; };
+  try {
+    read(22);
+    assert.strictEqual(Clock.untilNext('word', 5, 5), 'Next word in 2 h');
+    read(23);
+    assert.strictEqual(Clock.untilNext('word', 5, 5), 'Next word in 1 h');
+    globalThis.ladderClock = { read: () => JSON.stringify({ now: Date.UTC(2026, 10, 9, 12, 30), offset: 660 }) };
+    assert.strictEqual(Clock.untilNext('word', 5, 5), 'Next word in 30 min');
+    globalThis.ladderClock = { read: () => JSON.stringify({ now: Date.UTC(2026, 10, 9, 9, 15), offset: 660 }) };
+    assert.strictEqual(Clock.untilNext('word', 5, 5), 'Next word in 3 h 45 min');
+  } finally { delete globalThis.ladderClock; }
 });
 
 // Sydney wall time on 9 Nov 2026 (UTC+11), as the app's reading.

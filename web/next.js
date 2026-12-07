@@ -47,4 +47,39 @@
     new MutationObserver(fit).observe(foot, { childList: true });
     new ResizeObserver(fit).observe(foot);
   }
+
+  // The date beside the tabs, its weekday (and the comma beside it) in a span of its
+  // own: a narrow phone, or a large font, has room for the number and the date but
+  // not the weekday too, and the header drops it rather than wrap the date's last
+  // word onto a line of its own.
+  root.dateParts = (format, date) => {
+    const out = [];
+    for (const p of format.formatToParts(date)) {
+      const last = out[out.length - 1];
+      if (p.type === 'weekday') {
+        const span = root.document.createElement('span');
+        span.className = 'weekday';
+        span.textContent = p.value;
+        // A separator before it, when the weekday comes last, goes with it.
+        if (typeof last === 'string' && out.length > 1) { out.pop(); span.textContent = last + p.value; }
+        out.push(span);
+      } else if (p.type === 'literal' && last && last.className === 'weekday' && out.length === 1) {
+        last.textContent += p.value;
+      } else out.push(p.value);
+    }
+    return out;
+  };
+  // Measured both ways each time, so dropping the weekday can't flip it back.
+  const meta = /* ios:cut */ root.document && /* ios:end */ root.document.getElementById('meta');
+  if (meta) {
+    const fit = () => {
+      if (!meta.querySelector('.weekday')) return meta.classList.remove('short');
+      meta.classList.add('short');
+      const short = meta.offsetHeight;
+      meta.classList.remove('short');
+      if (meta.offsetHeight > short) meta.classList.add('short');
+    };
+    new MutationObserver(fit).observe(meta, { childList: true, subtree: true });
+    new ResizeObserver(fit).observe(meta.parentElement);
+  }
 })(this);
