@@ -17,7 +17,7 @@ routes = [{ pattern = "dailies.teloone.au", custom_domain = true }]
 [vars]
 APPLE_AUDIENCES = "com.matisseduffield.ladder"
 GOOGLE_AUDIENCES = "444826735044-u1nsuqr3l4gk21u8iqrjdevq1iftma5i.apps.googleusercontent.com,444826735044-icls2tp7ducfjtng3pg0pkpi1m1h87cd.apps.googleusercontent.com"
-MAIL_FROM = "Dailies <no-reply@teloone.au>"
+MAIL_FROM = "Dailies <no-reply@notify.telo.au>"
 
 [[d1_databases]]
 binding = "DB"

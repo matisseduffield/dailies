@@ -14,7 +14,7 @@ the other apps can sign in to the same account later from the same server.
 
 - **Email**: a 6-digit code, kept as a hash for 10 minutes and 5 tries. Sent with
   Resend (`RESEND_API_KEY`, a Worker secret) from `MAIL_FROM` (default
-  no-reply@teloone.au). Resend's free plan: 100 a day, 3,000 a month, shared with
+  no-reply@notify.telo.au). Resend's free plan: 100 a day, 3,000 a month, shared with
   everything else on the account; past it, email sign-in says it is busy.
   Limits: 5 codes an hour to one address, 20 an hour from one network.
 - **Apple** (iPhone app only): Sign in with Apple, with a nonce. Token audience: the

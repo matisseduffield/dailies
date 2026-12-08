@@ -639,7 +639,7 @@ const SIGN_INS = 30; // sign-ins from one network an hour
 const SESSION_DAYS = 365; // a session unused this long is ended
 const ACCOUNT_DAYS = 730; // an account unused this long is deleted, with its copies
 const TOKEN = /^Bearer ([A-Za-z0-9_-]{43})$/;
-const MAIL_FROM = 'Dailies <no-reply@teloone.au>';
+const MAIL_FROM = 'Dailies <no-reply@notify.telo.au>';
 
 const cleanEmail = s => (typeof s === 'string' ? s.trim().toLowerCase() : '');
 const codeHash = (email, code) => sha256(`telo one sign-in ${email}.${code}`);
