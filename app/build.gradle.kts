@@ -19,8 +19,9 @@ android {
         versionCode = (System.getenv("VERSION_CODE") ?: "10000").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
         // Continue with Google (GoogleSignIn.kt): our OAuth web client, which Google's ID
-        // tokens are made out to. Not a secret. Empty: the app offers email sign-in only.
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
+        // tokens are made out to (Google Cloud project telo-one). Not a secret. Empty: the app
+        // offers email sign-in only.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"444826735044-u1nsuqr3l4gk21u8iqrjdevq1iftma5i.apps.googleusercontent.com\"")
     }
 
     // The hub and its games are the web pages in ../web, bundled as app assets so

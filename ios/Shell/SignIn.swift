@@ -13,7 +13,7 @@ import UIKit
 @MainActor
 final class SignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding, ASWebAuthenticationPresentationContextProviding {
     /// Our Google iOS client: "<number>-<id>.apps.googleusercontent.com". Empty: no Google.
-    static let googleClient = ""
+    static let googleClient = "444826735044-icls2tp7ducfjtng3pg0pkpi1m1h87cd.apps.googleusercontent.com"
 
     static var providers: [String] { googleClient.isEmpty ? ["apple"] : ["apple", "google"] }
 
