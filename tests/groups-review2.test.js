@@ -142,7 +142,13 @@ test('the privacy manifest declares what Groups and accounts collect, linked, no
   assert.match(xml, /NSPrivacyAccessedAPICategorySystemBootTime<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>35F9\.1<\/string><\/array>/);
   const types = [...xml.matchAll(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>(\w+)<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string><\/array>/g)].map(m => m[1]);
   assert.deepEqual(types, ['NSPrivacyCollectedDataTypeEmailAddress', 'NSPrivacyCollectedDataTypeName', 'NSPrivacyCollectedDataTypeGameplayContent', 'NSPrivacyCollectedDataTypeOtherUserContent', 'NSPrivacyCollectedDataTypeUserID']);
-  // No UserDefaults in the Swift, so no reason for it
+  // UserDefaults only for the app group the home screen widget shares (ios/Shared/WidgetState.swift),
+  // which is reason 1C8F.1, in the app's manifest and the widget's.
   for (const f of ['ios/App/App.swift', 'ios/App/Clock.swift', 'ios/Shell/Shell.swift']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /UserDefaults/, f);
-  assert.doesNotMatch(xml, /CA92\.1|UserDefaults/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'ios/Shared/WidgetState.swift'), 'utf8'), /UserDefaults\(suiteName: group\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'ios/Shared/WidgetState.swift'), 'utf8'), /UserDefaults\.standard/);
+  for (const f of ['ios/App/PrivacyInfo.xcprivacy', 'ios/Widget/PrivacyInfo.xcprivacy']) {
+    assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /NSPrivacyAccessedAPICategoryUserDefaults<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>1C8F\.1<\/string><\/array>/, f);
+  }
+  assert.doesNotMatch(xml, /CA92\.1/);
 });
