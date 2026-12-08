@@ -136,12 +136,12 @@ test('what the numbers on a group card mean is said once, and nothing left of th
 
 // ---------------------------------------------------------------- the iPhone app's privacy manifest
 
-test('the privacy manifest declares what Groups collects, linked, not for tracking, for the app to work', () => {
+test('the privacy manifest declares what Groups and accounts collect, linked, not for tracking, for the app to work', () => {
   const xml = fs.readFileSync(path.join(ROOT, 'ios/App/PrivacyInfo.xcprivacy'), 'utf8');
   assert.match(xml, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
   assert.match(xml, /NSPrivacyAccessedAPICategorySystemBootTime<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array><string>35F9\.1<\/string><\/array>/);
   const types = [...xml.matchAll(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>(\w+)<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<false\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array><string>NSPrivacyCollectedDataTypePurposeAppFunctionality<\/string><\/array>/g)].map(m => m[1]);
-  assert.deepEqual(types, ['NSPrivacyCollectedDataTypeName', 'NSPrivacyCollectedDataTypeGameplayContent', 'NSPrivacyCollectedDataTypeOtherUserContent', 'NSPrivacyCollectedDataTypeUserID']);
+  assert.deepEqual(types, ['NSPrivacyCollectedDataTypeEmailAddress', 'NSPrivacyCollectedDataTypeName', 'NSPrivacyCollectedDataTypeGameplayContent', 'NSPrivacyCollectedDataTypeOtherUserContent', 'NSPrivacyCollectedDataTypeUserID']);
   // No UserDefaults in the Swift, so no reason for it
   for (const f of ['ios/App/App.swift', 'ios/App/Clock.swift', 'ios/Shell/Shell.swift']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /UserDefaults/, f);
   assert.doesNotMatch(xml, /CA92\.1|UserDefaults/);
