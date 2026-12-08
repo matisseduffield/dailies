@@ -90,3 +90,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.matisseduffield.ladder.widget
         TARGETED_DEVICE_FAMILY: "1"
+        # The app icon is the app's; the widget's catalog has only the games' icons.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
