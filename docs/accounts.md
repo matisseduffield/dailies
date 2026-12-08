@@ -10,6 +10,12 @@ It is a Telo One account, not a Dailies one: one account per person, and a saved
 copy per app under it (`saves`, keyed by app: dailies, muster, tally, pencil), so
 the other apps can sign in to the same account later from the same server.
 
+Pencil signs in here too (its `src/app/50-account.js`): its iPhone app calls from
+`app://pencil` (allowed in `ORIGINS`), its copy may be up to 1 MB, and a code email
+it asks for (`app: "pencil"`) goes out as Pencil. Its bundle id is in
+`APPLE_AUDIENCES`, its Google iOS client in `GOOGLE_AUDIENCES`; its Android app uses
+the same web client as Dailies (an Android client for its package and SHA-1s lets it).
+
 ## Ways in (no passwords)
 
 - **Email**: a 6-digit code, kept as a hash for 10 minutes and 5 tries. Sent with

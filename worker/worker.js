@@ -148,10 +148,10 @@ const WRITES = 30; // changes per member a minute (a phone sends a day at most e
 const RENAMES = 6; // renames of a group an hour, by everyone in it together
 
 // Pages that may call the API from another origin: the site's own, the Android app's and
-// the iPhone app's. Nothing else, a computer's own test server included (the stand-in,
+// the iPhone app's (app://dailies), and Pencil's iPhone app (app://pencil) for accounts. Nothing else, a computer's own test server included (the stand-in,
 // scripts/groups-mock.mjs, serves the pages itself). Nothing rides on cookies, so
 // credentials are never allowed; an origin not here gets no CORS headers at all.
-const ORIGINS = /^(?:https:\/\/dailies\.teloone\.au|https:\/\/appassets\.androidplatform\.net|app:\/\/dailies)$/;
+const ORIGINS = /^(?:https:\/\/dailies\.teloone\.au|https:\/\/appassets\.androidplatform\.net|app:\/\/(?:dailies|pencil))$/;
 function corsFor(origin) {
   if (!origin || !ORIGINS.test(origin)) return { Vary: 'Origin' };
   return {
@@ -331,7 +331,7 @@ async function groupsApi(request, env, url) {
   try {
     if (!env || !env.DB) refuse(503, 'Try again', 'try-again');
     const account = url.pathname === '/api/account' || url.pathname.startsWith('/api/account/');
-    const body = await readBody(request, account ? SAVE_MAX + 1024 : MAX_BODY);
+    const body = await readBody(request, account ? Math.max(SAVE_MAX, ...Object.values(SAVE_MAX_FOR)) + 1024 : MAX_BODY);
     const [status, data, extra] = await (account ? accountApi : api)(request, env, url, body, Date.now());
     return reply(status, data, extra);
   } catch (e) {
@@ -629,7 +629,13 @@ async function housekeeping(db, now) {
 // ======================================================================
 
 const SAVE_MAX = 256 * 1024; // one app's saved copy
+// Pencil's copy is every round ever played, so it gets more room (D1 holds up to 2 MB a value).
+const SAVE_MAX_FOR = { pencil: 1024 * 1024 };
+const saveMax = app => SAVE_MAX_FOR[app] || SAVE_MAX;
 const APPS = /^(dailies|muster|tally|pencil)$/;
+// The name a code email goes out under, by the app that asked for it.
+const APP_NAMES = { dailies: 'Dailies', muster: 'Muster', tally: 'Tally', pencil: 'Pencil' };
+const APP_COLOURS = { dailies: '#2C53C4', pencil: '#C9551C' };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAIL_CODE_MINUTES = 10;
 const MAIL_TRIES = 5; // wrong codes before a code is used up
@@ -741,19 +747,22 @@ const audiencesOf = (env, name) => String((env && env[name]) || '').split(',').m
 // repository), from MAIL_FROM (a var: a sender on a domain verified in Resend). Its free
 // plan sends 100 a day: past that, email sign-in says it is busy and Apple and Google,
 // which cost nothing, still work.
-async function sendCode(env, email, code) {
+async function sendCode(env, email, code, app = 'dailies') {
   if (!env.RESEND_API_KEY) refuse(503, 'Email sign-in is not available', 'no-mail');
-  const text = `Your Dailies sign-in code is ${code}\n\nIt works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.\n\nDailies, by Telo One`;
+  const name = APP_NAMES[app] || APP_NAMES.dailies, colour = APP_COLOURS[app] || APP_COLOURS.dailies;
+  // The sender's address from MAIL_FROM, under the asking app's name.
+  const address = (/<([^>]+)>/.exec(env.MAIL_FROM || MAIL_FROM) || [])[1] || String(env.MAIL_FROM || MAIL_FROM).trim();
+  const text = `Your ${name} sign-in code is ${code}\n\nIt works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.\n\n${name}, by Telo One`;
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#17181B">` +
-    `<p style="font-size:16px;margin:0 0 16px">Your Dailies sign-in code is</p>` +
-    `<p style="font-size:34px;font-weight:600;letter-spacing:6px;margin:0 0 16px;color:#2C53C4">${code}</p>` +
+    `<p style="font-size:16px;margin:0 0 16px">Your ${name} sign-in code is</p>` +
+    `<p style="font-size:34px;font-weight:600;letter-spacing:6px;margin:0 0 16px;color:${colour}">${code}</p>` +
     `<p style="font-size:14px;color:#5F6168;margin:0">It works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p></div>`;
   let res;
   try {
     res = await (env.MAIL_FETCH || fetch)('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [email], subject: `${code} is your Dailies code`, text, html }),
+      body: JSON.stringify({ from: `${name} <${address}>`, to: [email], subject: `${code} is your ${name} code`, text, html }),
     });
   } catch { refuse(503, 'Try again', 'try-again'); }
   if (res.status === 429) refuse(503, 'Email sign-in is busy', 'no-mail');
@@ -772,7 +781,7 @@ async function accountApi(request, env, url, body, now) {
     const code = sixDigits();
     await db.prepare('INSERT INTO mail_codes (email, hash, expires, tries) VALUES (?, ?, ?, 0) ON CONFLICT(email) DO UPDATE SET hash = excluded.hash, expires = excluded.expires, tries = 0')
       .bind(email, await codeHash(email, code), now + MAIL_CODE_MINUTES * MINUTE).run();
-    await sendCode(env, email, code);
+    await sendCode(env, email, code, APPS.test(String(body.app || '')) ? body.app : 'dailies');
     return [200, { sent: true }];
   }
   if (p === '/email/verify') {
@@ -843,7 +852,7 @@ async function accountApi(request, env, url, body, now) {
       if (!data || typeof data !== 'object' || Array.isArray(data)) refuse(400, 'Nothing to save', 'bad-request');
       for (const [k, v] of Object.entries(data)) if (typeof v !== 'string' || k.length > 100) refuse(400, 'Not saved', 'bad-request');
       const text = JSON.stringify(data);
-      if (text.length > SAVE_MAX) refuse(413, 'Too long', 'too-long');
+      if (text.length > saveMax(app)) refuse(413, 'Too long', 'too-long');
       await limit(db, 'save', me.id, MINUTE, WRITES, now);
       await db.prepare('INSERT INTO saves (account_id, app, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, app) DO UPDATE SET data = excluded.data, updated = excluded.updated')
         .bind(me.id, app, text, now).run();
