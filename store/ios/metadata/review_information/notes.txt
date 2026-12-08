@@ -1,28 +1,29 @@
-Dailies has no accounts or sign-in, and nothing is bought in the app. I am its only developer.
+Nothing is bought in the app. I am its only developer. Signing in is optional: every feature works without an account.
 
 THE GAMES
 1. The home screen lists ten games with original daily puzzles. Tap one to play; the arrow at the top left goes back.
-2. In each game, Stats and How to play are at the top right (Hard mode for Slugle, Hunch and Shunt is in How to play). Most games have Today and Practice tabs.
-3. On the home screen, the three-dot button (More) opens Share today, Remind me at 6 pm, Groups and About. The reminder is a local notification.
+2. In each game, Stats and How to play are at the top right. Most games have Today and Practice tabs.
+3. On the home screen, the three-dot button (More) opens Share today, Groups and Settings. Settings has the account, Appearance (System, Light, Dark), Daily reminder (a local notification at a time you choose), Vibration, the Cluey timer, Help and feedback, and About.
 
-GROUPS (new, optional): friends see how each other went on the day's puzzles.
-With one iPhone:
-4. More, then Groups. Play with friends has Start a group and I have a code.
-5. Tap Start a group. The first time only, Playing in a group says what is shared and the rules on names, and links the Terms of use and Privacy policy. Tap Agree.
-6. Type any name, tap Next, type a group name, tap Start group. The group opens with the Invite sheet: a four-letter code, the link dailies.teloone.au/g/CODE, Share link (sends the link and code) and New code.
-7. The group has Today and Week tabs. Today lists each person, their points and the ten game icons (a gold line under: clean; red: lost). Week shows each day's points, Monday to Sunday.
-8. Tap your row to see your day. A game's result and small picture appear once you finish it. Quickest: Back, open Shunt or Mend, tap Give up, then Sure? (seconds; a lost game). Then More, Groups, the group, your row.
-9. The three-dot button on the group's page opens How scoring works, Rename group, Change my name, Leave group and Report group. Leave and Report ask for a second tap. A report is recorded on our server and opens an email to support@teloone.au in Mail (no mail app: the address and Copy address).
-With a second person (a second iPhone or iPad with Dailies, or a computer browser at https://dailies.teloone.au, where Groups is in More too):
-10. On it: Groups, I have a code, Agree, type the code, Find group, type a name, Join (or open the shared link there). On the iPhone, open the group again to see both. Until you have finished a game yourself that day, others' results on it show only as Solved, Clean or Lost.
-11. On the iPhone, on the Today tab, tap the other person's row, then the three-dot button: Hide (this device only; Hidden people in the group's menu undoes it), Report (second tap: as for a group, then hides them), Remove from group (second tap: erases them and their results; only the group's keeper, the one in it longest, here the iPhone, has it).
+ACCOUNTS (new in 1.1.0, optional): an account keeps a copy of your progress, streaks and groups so they come back on another device.
+4. On first launch a sign-in page opens once with Continue with Apple, Continue with Google and Continue with email, and Skip at the top. Skip goes straight to the games. Later: More, Settings, Sign in (top row).
+5. No demo account is needed: Sign in with Apple works with your own Apple ID, or Continue with email sends a 6-digit code to any address you type (from no-reply@teloone.au; valid 10 minutes).
+6. Signed in: More, Settings, the account row at the top shows the email, Sign out and Delete account. Delete account asks to confirm, then deletes the account, its sign-ins and its saved copy from our server at once; games on the device stay. Also explained at https://teloone.au/apps/dailies/delete-account/.
+The server keeps the email address, the Apple or Google id if used, a hash of each device's session token, and the saved copy (max 256 KB). Codes are emailed through Resend. Nothing is used for ads or tracking.
 
-SERVER: our own, https://dailies.teloone.au/api. It keeps the group's name and each person's chosen name, a random id, a hashed secret, and per finished game its grade, a few numbers and a pattern for the picture: no answers or other typed text. Leaving or being removed erases the person and their results at once. Nothing is sent until the person starts a group or enters a code. Nothing is switched on or off by the server, a date, a region or a device: Groups is in the menu for everyone. If our server can't be reached, Groups says Can't connect. Try again when you're online. (start, join) or Can't connect. These are the last results seen. (a group).
+GROUPS (optional): friends see how each other went on the day's puzzles.
+7. More, then Groups: Start a group or I have a code. The first time, Playing in a group says what is shared, links the Terms and Privacy policy, and asks you to Agree.
+8. Type a name, Next, a group name, Start group. The Invite sheet shows a four-letter code, the link dailies.teloone.au/g/CODE, Share link and New code.
+9. Today lists each person, their points and the ten game icons; Week shows each day's points. Tap your row to see your day (quickest: open Shunt or Mend, Give up, Sure?, then back to the group).
+10. The group's three-dot button has How scoring works, Rename group, Change my name, Leave group and Report group (Leave and Report ask for a second tap). A report is recorded on our server and opens an email to support@teloone.au.
+11. A second person can join from another device or https://dailies.teloone.au (More, Groups, I have a code). Their row's three-dot button has Hide (this device only), Report, and, for the group's keeper, Remove from group.
 
-LIMITS a tester may meet: 3 groups on a device; 20 people in a group; a code lasts 7 days (New code ends it at once); from one network, 10 wrong codes an hour, 10 groups started a day and 20 joins an hour; 30 changes a minute per person; 6 renames of a group an hour.
+For Groups the server keeps the group's name, each person's chosen name, a random id, a hashed secret, and per finished game its grade, a few numbers and a pattern for the picture: no answers or other typed text. Leaving or being removed erases the person and their results at once. Nothing is switched on or off by the server, a date, a region or a device. Offline, Groups says Can't connect.
 
-CONTENT: the only text others see is people's names and group names. The server stars out slurs and crude words in both. Reports reach us by email, are read every day, and objectionable names or people are removed within 24 hours. Support: support@teloone.au, also in About.
+LIMITS: 3 groups on a device; 20 people in a group; a code lasts 7 days; from one network, 10 wrong codes an hour.
 
-The app also asks https://dailies.matisseduffield.workers.dev/now for the time, so changing the phone's clock doesn't bring tomorrow's puzzles early.
+CONTENT: the only text others see is people's names and group names. The server stars out slurs and crude words. Reports are read every day and objectionable names or people are removed within 24 hours. Support: support@teloone.au, also in Settings.
 
-This is version 1.0, build 21. It replaces build 19 (1 December) and adds Groups.
+The app asks https://dailies.matisseduffield.workers.dev/now for the time, so changing the phone's clock doesn't bring tomorrow's puzzles early.
+
+This is version 1.1.0, build 25. It adds optional accounts and the Settings page.
