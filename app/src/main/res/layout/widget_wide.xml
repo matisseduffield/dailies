@@ -72,6 +72,7 @@
             android:orientation="horizontal">
             <FrameLayout
                 android:id="@+id/cell0"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -97,6 +98,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell1"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -122,6 +124,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell2"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -147,6 +150,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell3"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -172,6 +176,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell4"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -197,6 +202,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell5"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -229,6 +235,7 @@
             android:orientation="horizontal">
             <FrameLayout
                 android:id="@+id/cell6"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -254,6 +261,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell7"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -279,6 +287,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell8"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -304,6 +313,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell9"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -329,6 +339,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell10"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -354,6 +365,7 @@
             </FrameLayout>
             <FrameLayout
                 android:id="@+id/cell11"
+                android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
