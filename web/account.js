@@ -30,9 +30,10 @@
   const signedIn = () => !!(me() && me().token);
 
   // What is saved: every key the games and the home screen keep, but never the
-  // account's own token, nor anything only this phone should hold (a group's
-  // member secret is kept, so the groups come back as the same person).
-  const SKIP = /^(account\.|updateLater$)/;
+  // account's own token, nor what Groups keeps to this phone alone (the people it
+  // hid, its agreement, a group it was dropped from). The groups list is kept, with
+  // each group's member secret, so the groups come back as the same person.
+  const SKIP = /^(account\.|groups\.(hidden|agreed|lost|try)$)/;
   function snapshot() {
     const data = {};
     try {
@@ -54,11 +55,22 @@
       let here = null;
       try { here = localStorage.getItem(k); } catch {}
       if (here === v) continue;
+      // Groups: the two lists together, one entry a group, this phone's first.
+      if (k === 'groups.list' && here != null) v = joinGroups(here, v);
       if (here == null || v.length > here.length) {
         try { localStorage.setItem(k, v); n++; } catch {}
       }
     }
     return n;
+  }
+
+  function joinGroups(here, saved) {
+    try {
+      const a = JSON.parse(here), b = JSON.parse(saved);
+      if (!Array.isArray(a) || !Array.isArray(b)) return saved;
+      const ids = new Set(a.map(g => g && g.id));
+      return JSON.stringify([...a, ...b.filter(g => g && !ids.has(g.id))].slice(0, 3));
+    } catch { return saved; }
   }
 
   // ---- the server ----
@@ -108,7 +120,11 @@
     });
     return pushing;
   }
-  function signOut() { kept.set(null); }
+  function signOut() {
+    const m = me();
+    kept.set(null);
+    if (m) call('/signout', { method: 'POST', token: m.token });
+  }
   async function remove() {
     const m = me();
     if (!m) return { ok: true };
@@ -154,6 +170,8 @@
     delete: 'Couldn’t delete just now. Check your connection and try again.',
   };
 
+  // The ways in besides email: the ones this app can do itself (its info says).
+  let ways = [];
   // Where we are: out (the ways in), email, code, in (signed in)
   const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0 };
   let hooks = { tellBack() {}, toApp() {} };
@@ -182,12 +200,14 @@
       badge.append(svg(ICON.cloud));
       mark.append(logo, badge);
       hello.append(mark, el('p', 'ac-title', 'Keep your streaks'), el('p', 'ac-line', 'Sign in to save your streaks, stats and groups, and pick up on any phone. Dailies works just the same without it.'));
-      const ways = el('div', 'ac-ways');
       const way = (id, cls, icon, text) => { const b = el('button', 'ac-way ' + cls); b.type = 'button'; b.dataset.act = id; b.disabled = st.busy; b.append(svg(icon), text); return b; };
-      ways.append(way('apple', 'ac-apple', ICON.apple, 'Continue with Apple'), way('google', 'ac-google', ICON.google, 'Continue with Google'), way('email', 'ac-email', ICON.email, 'Continue with email'));
+      const box = el('div', 'ac-ways');
+      if (ways.includes('apple')) box.append(way('apple', 'ac-apple', ICON.apple, 'Continue with Apple'));
+      if (ways.includes('google')) box.append(way('google', 'ac-google', ICON.google, 'Continue with Google'));
+      box.append(way('email', 'ac-email', ICON.email, 'Continue with email'));
       const fine = el('p', 'ac-fine');
       fine.innerHTML = 'No passwords, and nothing is ever posted for you.<br><a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a> · <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a>';
-      body.replaceChildren(hello, bad, ways, fine);
+      body.replaceChildren(hello, bad, box, fine);
     } else if (v === 'email') {
       const form = el('form');
       form.noValidate = true;
@@ -298,18 +318,14 @@
     busy(false);
     go('in');
   }
-  // Apple and Google: the app signs in natively and hands back the provider's
-  // token (accountToken below); the website uses the providers' own pages.
+  // Apple and Google: the app signs in itself and hands back the provider's
+  // token (accountToken below), which the server checks.
   let pending = null;
   function withProvider(provider) {
     say('cancel');
     busy(true);
     pending = provider;
     hooks.toApp({ type: 'signIn', provider });
-    // No app to answer (a browser): the website's way, by the provider's page.
-    if (!window.ladderApp && !(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ladder)) {
-      location.href = `/api/account/${provider}/start?back=${encodeURIComponent(location.pathname)}`;
-    }
   }
   // The app's answer: { provider, idToken, name? } or { provider, error }
   window.accountToken = async msg => {
@@ -365,6 +381,7 @@
 
   window.AccountUI = {
     open, back, label, draw, st,
+    ways(list) { ways = Array.isArray(list) ? list.filter(w => w === 'apple' || w === 'google') : []; if (sheet.open && st.view === 'out') draw(); },
     hook(h) { hooks = { ...hooks, ...h }; },
     sheets: [del, sheet],
   };

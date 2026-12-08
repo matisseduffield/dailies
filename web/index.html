@@ -819,6 +819,9 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       }
       // A report's email that no mail app took
       if (m.type === 'noMail') openNoMail();
+      // Accounts: which ways in this app has, and the answer to Continue with Apple or Google
+      if (m.type === 'info') AccountUI.ways(m.signIn);
+      if (m.type === 'signIn') window.accountToken(m);
       if (m.type === 'notifications') {
         if (m.allowed) store.set('remind', true);
         store.set('remindWanted', !m.allowed);
