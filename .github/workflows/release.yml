@@ -9,6 +9,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Test build only: version to stamp (e.g. 2.20.0). Nothing is published."
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -45,9 +50,15 @@ jobs:
           fi
 
       - name: Derive version from tag
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VN="${GITHUB_REF_NAME#v}"
+          VN=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VN="${GITHUB_REF_NAME#v}"; fi
+          # A test build run by hand can carry a version, so its Play bundle can go
+          # to internal testing above the store's current one. It still publishes nothing.
+          if [[ -z "$VN" && "${VERSION_INPUT:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VN="$VERSION_INPUT"; fi
+          if [[ -n "$VN" ]]; then
             echo "VERSION_NAME=$VN" >> "$GITHUB_ENV"
             # Monotonic versionCode from the dotted version: major*10000 + minor*100 + patch.
             IFS='.' read -r MA MI PA <<< "$VN"
