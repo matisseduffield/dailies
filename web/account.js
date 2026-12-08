@@ -192,55 +192,84 @@
   function draw() {
     const body = $('accountBody'), v = st.view;
     $('accountTitle').textContent = v === 'in' ? 'Account' : 'Sign in';
+    // Signing in: the page speaks for itself, so the bar keeps only Back.
+    sheet.classList.toggle('ac-bare', v !== 'in');
+    clearInterval(tick);
     const bad = el('p', 'bad', st.bad);
     bad.setAttribute('role', 'alert');
     if (v === 'out') {
-      const hello = el('div', 'ac-welcome'), mark = el('div', 'ac-mark'), logo = document.querySelector('.brand svg').cloneNode(true);
-      logo.setAttribute('width', '96'); logo.setAttribute('height', '96');
-      const badge = el('span', 'ac-badge');
-      badge.append(svg(ICON.cloud));
-      mark.append(logo, badge);
-      hello.append(mark, el('p', 'ac-title', 'Keep your streaks'), el('p', 'ac-line', 'Sign in to save your streaks, stats and groups, and pick up on any phone. Dailies works just the same without it.'));
-      const way = (id, cls, icon, text) => { const b = el('button', 'ac-way ' + cls); b.type = 'button'; b.dataset.act = id; b.disabled = st.busy; b.append(svg(icon), text); return b; };
-      const box = el('div', 'ac-ways');
-      if (ways.includes('apple')) box.append(way('apple', 'ac-apple', ICON.apple, 'Continue with Apple'));
-      if (ways.includes('google')) box.append(way('google', 'ac-google', ICON.google, 'Continue with Google'));
-      box.append(way('email', 'ac-email', ICON.email, 'Continue with email'));
+      const hero = el('div', 'ac-hero'), fan = el('div', 'ac-fan');
+      const games = [...document.querySelectorAll('#games .game svg')].slice(0, 5);
+      if (games.length < 5) games.splice(0, games.length, document.querySelector('.brand svg'));
+      fan.dataset.n = games.length;
+      for (const g of games) { const c = g.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); fan.append(c); }
+      hero.append(fan, el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
+      // One main way in: the first this phone offers itself, else email.
+      // The others sit under it as round icons.
+      const all = [...ways, 'email'], main = all[0];
+      const NAME = { apple: 'Continue with Apple', google: 'Continue with Google', email: 'Continue with email' };
+      const pin = el('div', 'ac-pin');
+      pin.append(bad);
+      const big = el('button', 'ac-btn ac-' + main);
+      big.type = 'button'; big.dataset.act = main; big.disabled = st.busy;
+      big.append(svg(ICON[main]), el('span', '', NAME[main]));
+      pin.append(big);
+      if (all.length > 1) {
+        const row = el('div', 'ac-rounds');
+        for (const w of all.slice(1)) {
+          const b = el('button', 'ac-round ac-' + w);
+          b.type = 'button'; b.dataset.act = w; b.disabled = st.busy;
+          b.setAttribute('aria-label', NAME[w]);
+          b.append(svg(ICON[w]));
+          row.append(b);
+        }
+        pin.append(row);
+      }
       const fine = el('p', 'ac-fine');
-      fine.innerHTML = 'No passwords, and nothing is ever posted for you.<br><a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a> · <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a>';
-      body.replaceChildren(hello, bad, box, fine);
+      fine.innerHTML = '<a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms</a> · <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy</a>';
+      pin.append(fine);
+      body.replaceChildren(hero, pin);
     } else if (v === 'email') {
-      const form = el('form');
+      const form = el('form', 'ac-step');
       form.noValidate = true;
       form.dataset.act = 'send';
-      const box = el('label', 'big ac-mail'), input = el('input');
+      const top = el('div', 'ac-top'), ic = el('span', 'ac-topic');
+      ic.append(svg(ICON.email));
+      top.append(ic, el('p', 'ac-h1', 'Your email'), el('p', 'ac-sub', 'We’ll send you a code.'));
+      const box = el('label', 'ac-field'), input = el('input');
       Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
       input.setAttribute('aria-label', 'Your email');
       box.append(input);
-      const go = el('button', 'btn btn-primary gs-go', 'Send code');
+      const go = el('button', 'ac-btn ac-go', 'Send code');
       go.type = 'submit';
       go.disabled = st.busy;
-      form.append(el('p', 'kick', 'Sign in with email'), el('p', 'ask', 'What’s your email?'), box, bad, go, el('p', 'ac-hint', 'We’ll email you a 6-digit code. No password needed.'));
+      const pin = el('div', 'ac-pin');
+      pin.append(go);
+      form.append(top, box, bad, pin);
       body.replaceChildren(form);
     } else if (v === 'code') {
-      const wrap = el('label', 'code-in'), input = el('input'), tiles = el('span', 'ctiles ac-tiles');
+      const top = el('div', 'ac-top'), ic = el('span', 'ac-topic');
+      ic.append(svg(ICON.email));
+      const sent = el('p', 'ac-sub');
+      const change = el('button', 'ac-link', 'Change');
+      change.type = 'button';
+      change.dataset.act = 'other';
+      sent.append('Sent to ', el('b', '', st.email), ' · ', change);
+      top.append(ic, el('p', 'ac-h1', 'Enter the code'), sent);
+      const wrap = el('label', 'ac-code'), input = el('input'), tiles = el('span', 'ac-digits');
       Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
       input.setAttribute('pattern', '[0-9]*');
       input.setAttribute('aria-label', 'The 6-digit code');
       for (let i = 0; i < A.CODE_LEN; i++) tiles.append(el('i', i === Math.min(st.code.length, A.CODE_LEN - 1) ? 'at' : '', st.code[i] || ''));
       tiles.setAttribute('aria-hidden', 'true');
       wrap.append(tiles, input);
-      const sent = el('p', 'count');
-      sent.append('Sent to ', el('b', '', st.email));
-      const links = el('div', 'ac-links'), again = el('button', '', 'Send a new code'), other = el('button', '', 'Use another email');
-      again.type = other.type = 'button';
-      again.dataset.act = 'again';
-      other.dataset.act = 'other';
-      again.disabled = st.busy;
-      links.append(again, other);
-      body.replaceChildren(el('p', 'kick', 'Check your email'), el('p', 'ask', 'Enter the code'), sent, wrap, bad, links);
+      const pin = el('div', 'ac-pin'), again = el('p', 'ac-again');
+      pin.append(again);
+      body.replaceChildren(top, wrap, bad, pin);
+      resend();
+      tick = setInterval(resend, 1000);
     } else {
       const m = A.me() || {};
       const who = el('div', 'ac-who');
@@ -263,6 +292,22 @@
       rows.append(row('signout', 'Sign out'), row('delete', 'Delete account', 'ac-danger'));
       body.replaceChildren(who, keep, saved, rows, el('p', 'about-foot', 'A Telo One account, used only to save your progress'));
     }
+  }
+
+  // Send again: after a short wait, so a slow email isn't sent twice.
+  const WAIT = 30;
+  let tick = 0;
+  function resend() {
+    const p = $('accountBody').querySelector('.ac-again');
+    if (!p || st.view !== 'code') return clearInterval(tick);
+    const left = WAIT - Math.floor((Date.now() - st.sentAt) / 1000);
+    if (left > 0) { p.replaceChildren('Send again in ', el('b', '', `0:${String(left).padStart(2, '0')}`)); return; }
+    clearInterval(tick);
+    const b = el('button', 'ac-link', 'Send again');
+    b.type = 'button';
+    b.dataset.act = 'again';
+    b.disabled = st.busy;
+    p.replaceChildren(b);
   }
 
   function go(view) {
@@ -291,7 +336,7 @@
     return true;
   }
   $('accountBack').addEventListener('click', () => { if (!back()) sheet.close(); });
-  sheet.addEventListener('close', () => { label(); hooks.tellBack(); });
+  sheet.addEventListener('close', () => { clearInterval(tick); label(); hooks.tellBack(); });
 
   async function sendCode() {
     const email = A.cleanEmail(($('acEmail') || {}).value || st.email);
@@ -345,7 +390,7 @@
     if (e.target.id !== 'acCode') return;
     st.code = e.target.value.replace(/\D/g, '').slice(0, A.CODE_LEN);
     e.target.value = st.code;
-    const tiles = $('accountBody').querySelectorAll('.ac-tiles i');
+    const tiles = $('accountBody').querySelectorAll('.ac-digits i');
     tiles.forEach((t, i) => { t.textContent = st.code[i] || ''; t.className = i === Math.min(st.code.length, A.CODE_LEN - 1) ? 'at' : ''; });
     say('cancel');
     if (st.code.length === A.CODE_LEN && !st.busy) tryCode();

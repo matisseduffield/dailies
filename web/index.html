@@ -304,34 +304,66 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 /* ---- Account ----
    Optional, and never in the way: reached only from More. Signed out, a welcome and the
    three ways in; signed in, who you are, what is kept, and the way out or to delete it. */
-.ac-welcome { display: grid; justify-items: center; gap: 10px; margin: auto 0; padding: 12px 12px 8px; text-align: center; }
-.ac-mark { position: relative; display: grid; place-items: center; width: 148px; height: 148px; margin-bottom: 14px; border-radius: 50%; background: var(--accent-soft); }
-.ac-mark > svg { display: block; width: 96px; height: 96px; }
-/* A small cloud badge on the mark: kept safe */
-.ac-badge { position: absolute; right: 4px; bottom: 6px; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--on-ink); box-shadow: 0 0 0 5px var(--bg); }
-.sheet-body .ac-title { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
-.sheet-body .ac-line { max-width: 310px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
-.ac-ways { display: grid; gap: 10px; margin-top: auto; padding-top: 18px; }
-.ac-way { position: relative; width: 100%; min-height: 54px; padding: 0 52px; border-radius: 99px; font-size: 1rem; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-.ac-way svg { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); }
-.ac-apple { background: var(--ink); border: 0; color: var(--bg); }
-.ac-google { background: var(--surface); border: 0; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
-.ac-email { background: linear-gradient(var(--key-hi), var(--key)); border: 0; box-shadow: var(--rim); color: var(--ink); }
-.ac-way:active { opacity: .75; }
-@media (hover: hover) { .ac-way:hover { opacity: .9; } }
-.ac-way:disabled { opacity: .5; cursor: default; }
-.sheet-body .ac-fine { padding: 6px 12px max(14px, env(safe-area-inset-bottom, 0px)); font-size: .8125rem; line-height: 1.45; color: var(--faint); text-align: center; }
-.ac-fine a { color: var(--muted); font-weight: 500; text-decoration: none; }
-/* Email and its code: one question, the field, the button */
-.big.ac-mail input { font-size: 1.5rem; }
-.big.ac-mail::after { width: 200px; }
-.big.ac-mail:focus-within::after { width: 260px; }
-.ac-tiles { gap: 8px; }
-.ac-tiles i { flex: 0 1 50px; height: 64px; border-radius: 16px; font-size: 1.75rem; }
-.sheet-body .ac-hint { margin-top: 14px; font-size: .9375rem; line-height: 1.45; color: var(--muted); text-align: center; }
-.ac-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 4px; margin-top: 8px; }
-.ac-links button { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-size: .9375rem; font-weight: 500; }
-.ac-links button:disabled { color: var(--faint); cursor: default; }
+/* Signing in: no title in the bar, the page says it. */
+.aboutpg.ac-bare .sheet-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Welcome: your games in a loose fan, a short promise, the ways in at the foot */
+.ac-hero { display: grid; justify-items: center; gap: 8px; margin: auto 0; padding: 0 8px; text-align: center; }
+.ac-fan { position: relative; width: 264px; height: 176px; margin-bottom: 14px; }
+.ac-fan > svg { position: absolute; width: 76px; height: 76px; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .14)); }
+.ac-fan > svg:nth-child(1) { left: 8px; top: 46px; transform: rotate(-14deg); }
+.ac-fan > svg:nth-child(2) { left: 64px; top: 10px; transform: rotate(-6deg); }
+.ac-fan > svg:nth-child(3) { left: 124px; top: 2px; transform: rotate(5deg); }
+.ac-fan > svg:nth-child(4) { left: 180px; top: 44px; transform: rotate(13deg); }
+.ac-fan > svg:nth-child(5) { left: 90px; top: 78px; width: 86px; height: 86px; transform: rotate(-2deg); }
+.ac-fan[data-n="1"] > svg:nth-child(1) { left: 82px; top: 20px; width: 100px; height: 100px; transform: none; }
+.sheet-body .ac-h1 { max-width: 320px; font-size: 2rem; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.sheet-body .ac-sub { max-width: 310px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
+.ac-sub b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+/* The foot: buttons in thumb reach, held to the bottom */
+.ac-pin { display: grid; gap: 12px; margin-top: auto; padding: 18px 0 max(18px, env(safe-area-inset-bottom, 0px)); }
+.ac-pin .bad:empty { display: none; }
+.ac-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 56px; padding: 0 20px; border: 0; border-radius: 28px; font: inherit; font-size: 1.0625rem; font-weight: 600; }
+.ac-btn svg { flex: none; width: 20px; height: 20px; }
+/* Apple and Google, as their guidelines ask: Apple black (white in dark), Google white with its grey edge (dark: #131314) */
+.ac-apple { background: #000000; color: #FFFFFF; }
+.ac-google { background: #FFFFFF; box-shadow: inset 0 0 0 1px #747775; color: #1F1F1F; font-weight: 500; }
+.ac-email { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.ac-btn.ac-email { background: var(--accent); box-shadow: none; color: var(--on-ink); }
+.ac-rounds { display: flex; justify-content: center; gap: 16px; padding: 2px 0 4px; }
+.ac-round { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; }
+.ac-round svg { width: 24px; height: 24px; }
+.ac-round:active { opacity: .75; }
+.ac-round:disabled { opacity: .5; }
+.ac-go { background: var(--accent); color: var(--on-ink); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ac-apple { background: #FFFFFF; color: #000000; } :root:not([data-theme="light"]) .ac-google { background: #131314; box-shadow: inset 0 0 0 1px #8E918F; color: #E3E3E3; } }
+:root[data-theme="dark"] .ac-apple { background: #FFFFFF; color: #000000; }
+:root[data-theme="dark"] .ac-google { background: #131314; box-shadow: inset 0 0 0 1px #8E918F; color: #E3E3E3; }
+.ac-btn:active { opacity: .75; }
+@media (hover: hover) { .ac-btn:hover { opacity: .9; } }
+.ac-btn:disabled { opacity: .5; cursor: default; }
+.sheet-body .ac-fine { font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: center; }
+.ac-fine a { color: var(--muted); text-decoration: none; }
+/* Email and code: an icon, one question, the field, the button */
+.ac-step { display: flex; flex-direction: column; flex: 1; }
+.ac-top { display: grid; justify-items: center; gap: 8px; margin-bottom: 26px; text-align: center; }
+.ac-topic { display: grid; place-items: center; width: 64px; height: 64px; margin: 22px 0 10px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); }
+.ac-topic svg { width: 30px; height: 30px; }
+.ac-field { display: grid; gap: 8px; }
+.ac-field span { padding-left: 4px; font-size: .875rem; font-weight: 600; color: var(--muted); }
+.ac-field input { width: 100%; height: 60px; padding: 0 18px; background: var(--surface); border: 0; border-radius: 16px; outline: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1.25rem; }
+.ac-field input:focus { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
+.ac-step .bad { margin-top: 10px; }
+.ac-code { position: relative; display: block; }
+.ac-code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; caret-color: transparent; }
+.ac-digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.ac-digits i { display: grid; place-items: center; height: 68px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 1.875rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ac-code:focus-within .ac-digits i.at { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
+.ac-code:focus-within .ac-digits i.at:empty::after { content: ""; width: 2px; height: 30px; border-radius: 1px; background: var(--accent); animation: ac-blink 1s steps(1) infinite; }
+@keyframes ac-blink { 50% { opacity: 0; } }
+.ac-again { font-size: .9375rem; color: var(--muted); text-align: center; }
+.ac-again b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ac-link { display: inline; min-height: 44px; padding: 0 2px; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; }
+.ac-link:disabled { color: var(--faint); }
 /* Signed in: who, then what is kept, then the rows */
 .ac-who { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px 24px; background: var(--surface); border-radius: 22px; text-align: center; }
 .ac-avatar { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 8px; border-radius: 50%; background: var(--accent); color: var(--on-ink); font-size: 2rem; font-weight: 500; line-height: 1; text-transform: uppercase; }
@@ -597,7 +629,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 <script src="clock.js?v=4"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=2"></script>
-<script src="account.js?v=1"></script>
+<script src="account.js?v=2"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
