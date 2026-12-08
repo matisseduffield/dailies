@@ -32,6 +32,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     private var first: String?
     private let tick = UISelectionFeedbackGenerator()
     private let tap = UIImpactFeedbackGenerator(style: .light)
+    /// Continue with Apple or Google, while it is under way.
+    private var signingIn: SignIn?
 
     init(config: ShellConfig) {
         self.config = config
@@ -171,6 +173,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
                     "type": "info",
                     "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
                     "notifications": allowed,
+                    // The ways into an account the app can do itself (email is always there).
+                    "signIn": SignIn.providers,
                 ])
             }
         case "share":
@@ -187,6 +191,13 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             Notices.replace(msg["items"] as? [[String: Any]] ?? [])
         case "openSettings":
             if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
+        case "signIn":
+            let signIn = SignIn(window: view.window)
+            signingIn = signIn
+            signIn.start(msg["provider"] as? String ?? "") { [weak self] answer in
+                self?.send(answer)
+                self?.signingIn = nil
+            }
         case "copy":
             if let text = msg["text"] as? String, !text.isEmpty, text.count <= 200 { UIPasteboard.general.string = text }
         default:

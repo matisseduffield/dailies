@@ -18,6 +18,9 @@ android {
         // — a mismatch would make the app see itself as perpetually outdated.
         versionCode = (System.getenv("VERSION_CODE") ?: "10000").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
+        // Continue with Google (GoogleSignIn.kt): our OAuth web client, which Google's ID
+        // tokens are made out to. Not a secret. Empty: the app offers email sign-in only.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
     }
 
     // The hub and its games are the web pages in ../web, bundled as app assets so
@@ -90,4 +93,7 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
 }

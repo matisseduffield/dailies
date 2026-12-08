@@ -45,6 +45,9 @@ targets:
       properties:
         com.apple.developer.associated-domains:
           - applinks:dailies.teloone.au
+        # Continue with Apple, for the optional account (ios/Shell/SignIn.swift).
+        com.apple.developer.applesignin:
+          - Default
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.matisseduffield.ladder
