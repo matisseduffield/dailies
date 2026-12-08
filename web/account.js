@@ -198,9 +198,8 @@
     const bad = el('p', 'bad', st.bad);
     bad.setAttribute('role', 'alert');
     if (v === 'out') {
-      const head = el('div', 'ac-head'), mark = document.querySelector('.brand svg').cloneNode(true);
-      mark.removeAttribute('width'); mark.removeAttribute('height'); mark.classList.add('ac-mark');
-      head.append(mark, el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
+      const head = el('div', 'ac-head');
+      head.append(el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
       // One main way in: the first this phone offers itself, else email.
       // The others sit under it as round icons.
       const all = [...ways, 'email'], main = all[0];
@@ -225,13 +224,13 @@
       const fine = el('p', 'ac-fine');
       fine.innerHTML = '<a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms</a> · <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy</a>';
       pin.append(fine);
-      body.replaceChildren(head, pin);
+      body.replaceChildren(orbit(), head, pin);
     } else if (v === 'email') {
       const form = el('form', 'ac-step');
       form.noValidate = true;
       form.dataset.act = 'send';
       const top = el('div', 'ac-head');
-      top.append(el('p', 'ac-h1', 'What’s your email?'), el('p', 'ac-sub', 'We’ll send you a 6-digit code.'));
+      top.append(mini(), el('p', 'ac-h1', 'What’s your email?'), el('p', 'ac-sub', 'We’ll send you a 6-digit code.'));
       const box = el('label', 'ac-field'), input = el('input');
       Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
@@ -250,7 +249,7 @@
       change.type = 'button';
       change.dataset.act = 'other';
       sent.append('Sent to ', el('b', '', st.email), '. ', change);
-      top.append(el('p', 'ac-h1', 'Enter the code'), sent);
+      top.append(mini(), el('p', 'ac-h1', 'Enter the code'), sent);
       const wrap = el('label', 'ac-code'), input = el('input'), tiles = el('span', 'ac-digits');
       Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
       input.setAttribute('pattern', '[0-9]*');
@@ -300,6 +299,44 @@
     b.dataset.act = 'again';
     b.disabled = st.busy;
     p.replaceChildren(b);
+  }
+
+  // The Orbit: the Dailies mark glowing in the middle, the day's games circling it.
+  function plain(node) { const c = node.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); c.removeAttribute('id'); return c; }
+  function orbit() {
+    const wrap = el('div', 'ac-orbit'), spin = el('div', 'ac-spin'), core = el('div', 'ac-core');
+    wrap.setAttribute('aria-hidden', 'true');
+    const games = [...document.querySelectorAll('#games .game svg')].slice(0, 6);
+    games.forEach((g, i) => {
+      const a = i / games.length * 2 * Math.PI, s = el('span');
+      s.style.transform = `translate(${Math.round(Math.cos(a) * 110)}px, ${Math.round(Math.sin(a) * 110)}px)`;
+      s.append(plain(g));
+      spin.append(s);
+    });
+    core.append(plain(document.querySelector('.brand svg')));
+    wrap.append(el('div', 'ac-glow'), el('div', 'ac-ring ac-r1'), el('div', 'ac-ring ac-r2'), spin, core);
+    const hero = el('div', 'ac-hero');
+    hero.append(wrap);
+    return hero;
+  }
+  function mini() {
+    const m = el('div', 'ac-mini'), core = el('div', 'ac-core'), badge = el('span', 'ac-badge');
+    m.setAttribute('aria-hidden', 'true');
+    core.append(plain(document.querySelector('.brand svg')));
+    badge.append(svg(ICON.email));
+    m.append(el('div', 'ac-ring'), core, badge);
+    return m;
+  }
+  // Signed in: a moment to see it worked, then the account.
+  function done() {
+    busy(false);
+    st.view = 'ok';
+    sheet.classList.add('ac-bare');
+    const ok = el('div', 'ac-ok'), tickc = el('div', 'ac-tick');
+    tickc.append(svg(ICON.tick));
+    ok.append(tickc, el('p', 'ac-h1', 'You’re in'), el('p', 'ac-sub', 'Your streaks are saved.'));
+    $('accountBody').replaceChildren(ok);
+    setTimeout(() => { if (st.view === 'ok') go('in'); }, 1400);
   }
 
   function go(view) {
@@ -353,8 +390,7 @@
       return say(r.why);
     }
     await A.arrive(r.data);
-    busy(false);
-    go('in');
+    done();
   }
   // Apple and Google: the app signs in itself and hands back the provider's
   // token (accountToken below), which the server checks.
@@ -373,8 +409,7 @@
     const r = await A.withToken(msg.provider, msg.idToken, msg.nonce ? { nonce: msg.nonce } : {});
     if (!r.ok) { busy(false); return say(r.why); }
     await A.arrive(r.data);
-    busy(false);
-    go('in');
+    done();
   };
 
   $('accountBody').addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.act === 'send' && !st.busy) sendCode(); });
