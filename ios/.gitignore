@@ -4,3 +4,5 @@ build.log
 shots/
 App/Info.plist
 App/App.entitlements
+Widget/Info.plist
+Widget/Widget.entitlements

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A game finished today, on the widget: a tick on the faded icon, ringed in the card's colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp" android:height="16dp" android:viewportWidth="16" android:viewportHeight="16">
+    <path android:fillColor="@color/widget_bg" android:pathData="M8,0a8,8 0 1,0 0.001,0z" />
+    <path android:fillColor="@color/widget_pos" android:pathData="M8,1.6a6.4,6.4 0 1,0 0.001,0z" />
+    <path android:strokeColor="@color/widget_bg" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M5.2,8.2l1.9,1.9l3.8,-3.9" />
+</vector>

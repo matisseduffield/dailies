@@ -41,5 +41,21 @@
             </intent-filter>
         </activity>
         <receiver android:name=".Reminders$Receiver" android:exported="false" />
+        <!-- The home screen widgets (Widgets.kt). The small one also hears a new
+             day (its own alarm) and a change of time or time zone. -->
+        <receiver android:name=".SmallWidget" android:exported="false" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small_info" />
+        </receiver>
+        <receiver android:name=".WideWidget" android:exported="false" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wide_info" />
+        </receiver>
     </application>
 </manifest>

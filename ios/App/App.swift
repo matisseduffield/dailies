@@ -1,4 +1,5 @@
 import UIKit
+import WidgetKit
 
 /// Dailies on iPhone: the hub and its games, kept in the app.
 @MainActor
@@ -13,11 +14,20 @@ enum App {
         background: UIColor(named: "Page") ?? .systemBackground
     )
 
-    static func launched() { Clock.check { Shell.current?.run(Page.retake) } }
+    static func launched() {
+        Clock.check { Shell.current?.run(Page.retake) }
+        #if DEBUG
+        WidgetShots.runIfAsked()
+        #endif
+    }
 
     static func setUp(_ shell: Shell) {
         shell.scripts = [Page.script]
         shell.answer = { $0 == "clock" ? Clock.read() : nil }
+        // Today's games for the home screen widget (web/clock.js), kept where it can read them.
+        shell.other = { type, msg in
+            if type == "widget", WidgetState.save(msg) { WidgetCenter.shared.reloadAllTimelines() }
+        }
         // Back in front: the day may have changed, or the phone's clock.
         shell.onActive = { [weak shell] in
             shell?.run(Page.retake)
@@ -37,6 +47,15 @@ enum App {
     /// /index.html?join=<code>, which offers to join (web/index.html reads it), as the
     /// website does for someone without the app. Any other link opens the app as it is.
     static func opened(link: URL) {
+        // The home screen widget: a game tapped opens it with the home screen behind it;
+        // anywhere else on the widget opens the app as it was.
+        if link.scheme == "dailies-widget" {
+            let parts = link.pathComponents.filter { $0 != "/" }
+            if link.host == "game", let game = parts.first, game.range(of: "^[a-z]+$", options: .regularExpression) != nil {
+                Shell.current?.show(config.start, then: "/\(game)/index.html")
+            }
+            return
+        }
         guard link.scheme == "https", link.host == "dailies.teloone.au",
               link.path.range(of: "^/g/[A-Za-z]{4}/?$", options: .regularExpression) != nil else { return }
         let code = link.path.split(separator: "/")[1].uppercased()

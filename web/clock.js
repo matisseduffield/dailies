@@ -93,9 +93,60 @@
     return `Next ${noun} in ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')}`;
   }
 
-  const Clock = { now, wall, playing, hold, keep: keepDay, untilNext };
+  // The home screen widget: what it shows, worked out from what the games saved. The
+  // home screen keeps the list of games (hub.widgetGames, [id, name] in its order); each
+  // game's result is hub.<id>, { date, text, lost } once finished, { date, started }
+  // while under way. The app keeps the last one sent and, past midnight, shows the new
+  // day as not yet played with the run kept if yesterday was played.
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const back = (k, n) => { const [y, m, d] = k.split('-').map(Number); return key(new Date(y, m - 1, d - n)); };
+  // The home screen's test for a lost game, for results saved before games said so.
+  const LOST = /^(Out of |Gave up|Lost,)|out of lives$|^\d+ of \d+ sorted$/;
+  // get(name) reads hub.<name>, parsed, or null.
+  function widgetState(get, now) {
+    const games = get('widgetGames');
+    if (!Array.isArray(games) || !games.length) return null;
+    const day = now.toDateString(), today = key(now);
+    const played = new Set();
+    const log = get('days');
+    if (log && typeof log === 'object') for (const k of Object.keys(log)) if (log[k] > 0 && k <= today) played.add(k);
+    const list = games.map(([id, name]) => {
+      const r = get(id);
+      const done = !!r && !r.started && typeof r.date === 'string';
+      if (done) { const d = new Date(r.date); if (!isNaN(d) && key(d) <= today) played.add(key(d)); }
+      const state = done && r.date === day ? ((typeof r.lost === 'boolean' ? r.lost : LOST.test(r.text || '')) ? 'lost' : 'done') : 'open';
+      return { id: String(id), name: String(name), state };
+    });
+    // The last day with a game finished, and the days in a row up to it.
+    let last = '', run = 0;
+    for (let at = 0; at < 60 && !last; at++) if (played.has(back(today, at))) last = back(today, at);
+    if (last) while (played.has(back(last, run))) run++;
+    return { day: today, games: list, last, run };
+  }
+  const Clock = { now, wall, playing, hold, keep: keepDay, untilNext, widget: widgetState };
   root.Clock = Clock;
   if (typeof module === 'object' && module.exports) module.exports = Clock;
+})(globalThis);
+
+// The home screen widget (see Clock.widget above): sent to the app whenever a page is
+// left or the home screen is drawn. The app keeps the last one sent.
+(function (root) {
+  /* ios:cut */
+  if (!root.ladderApp) return;
+  /* ios:end */
+  const get = name => { try { return JSON.parse(localStorage.getItem('hub.' + name)); } catch (e) { return null; } };
+  let sent = '';
+  root.ladderWidget = () => {
+    try {
+      const state = root.Clock.widget(get, root.Clock.now());
+      const text = state && JSON.stringify({ type: 'widget', ...state });
+      if (!text || text === sent) return;
+      sent = text;
+      root.ladderApp.postMessage(text);
+    } catch (e) {}
+  };
+  root.addEventListener('pagehide', root.ladderWidget);
+  root.document.addEventListener('visibilitychange', () => { if (root.document.hidden) root.ladderWidget(); });
 })(globalThis);
 
 /* ios:cut */

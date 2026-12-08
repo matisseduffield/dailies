@@ -18,6 +18,8 @@ targets:
     sources:
       - path: App
       - path: Shell
+      # The widget's model, faces and game icons: the app saves what it shows.
+      - path: Shared
       # The pages as the iPhone app has them: web/ without the parts that only the
       # website and the Android app use. Made by `node scripts/ios-bundle.mjs`,
       # which has to run before XcodeGen (the folder is not in git).
@@ -38,6 +40,11 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        # A tap on the home screen widget: dailies-widget://open, or ://game/<id> (App.opened).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.matisseduffield.ladder.widget
+            CFBundleURLSchemes:
+              - dailies-widget
     # Invite links opening the app: dailies.teloone.au names this app for /g/* in
     # /.well-known/apple-app-site-association (see worker/worker.js).
     entitlements:
@@ -48,8 +55,38 @@ targets:
         # Continue with Apple, for the optional account (ios/Shell/SignIn.swift).
         com.apple.developer.applesignin:
           - Default
+        # Shared with the home screen widget, which reads today's games from it.
+        com.apple.security.application-groups:
+          - group.com.matisseduffield.ladder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.matisseduffield.ladder
         # iPhone only. XcodeGen adds iPad to each target unless told here.
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: DailiesWidget
+  # The home screen widget (ios/Widget): today's games and the days in a row, as the
+  # app last saved them in the app group.
+  DailiesWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Dailies
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.matisseduffield.ladder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.matisseduffield.ladder.widget
         TARGETED_DEVICE_FAMILY: "1"

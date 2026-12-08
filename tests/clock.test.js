@@ -122,3 +122,27 @@ test('a game finished in the last minutes before midnight is kept, earlier ones 
   assert.strictEqual(C.hold(5, true, true), false);
   delete globalThis.ladderClock;
 });
+
+test('the widget: today\'s games in order, and the days in a row', () => {
+  const now = new Date(2026, 11, 8, 9);
+  const saved = {
+    widgetGames: [['hunch', 'Hunch'], ['sorted', 'Sorted'], ['reach', 'Reach'], ['cluey', 'Cluey']],
+    days: { '2026-12-05': 3, '2026-12-06': 10, '2026-12-07': 2 },
+    hunch: { date: now.toDateString(), text: '3 of 6' },
+    sorted: { date: now.toDateString(), text: 'Gave up' },
+    reach: { date: now.toDateString(), started: true },
+    cluey: { date: new Date(2026, 11, 7).toDateString(), text: 'Solved' },
+  };
+  const s = Clock.widget(k => saved[k] ?? null, now);
+  assert.deepStrictEqual(s.games.map(g => g.state), ['done', 'lost', 'open', 'open']);
+  assert.deepStrictEqual([s.day, s.last, s.run], ['2026-12-08', '2026-12-08', 4]);
+});
+
+test('the widget: a run waits for today, and ends after a day missed', () => {
+  const games = [['hunch', 'Hunch']];
+  const at = (log, d) => Clock.widget(k => (k === 'widgetGames' ? games : k === 'days' ? log : null), new Date(2026, 11, d, 9));
+  assert.deepStrictEqual([at({ '2026-12-06': 1, '2026-12-07': 1 }, 8).last, at({ '2026-12-06': 1, '2026-12-07': 1 }, 8).run], ['2026-12-07', 2]);
+  assert.deepStrictEqual([at({ '2026-12-05': 1 }, 8).last, at({ '2026-12-05': 1 }, 8).run], ['2026-12-05', 1]);
+  assert.strictEqual(at({}, 8).run, 0);
+  assert.strictEqual(Clock.widget(() => null, new Date()), null);
+});
