@@ -1,0 +1,371 @@
+// Accounts: optional, and never needed to play. Signing in keeps this phone's
+// streaks, stats and groups on the server, so they come back on a new phone or
+// after a reinstall. Three ways in, none with a password: a 6-digit code by
+// email, Sign in with Apple, or Sign in with Google.
+//
+// The account is a Telo One account, not a Dailies one: the server keeps one
+// account per person and, under it, a saved copy for each app ("dailies"), so
+// Muster, Tally and Pencil can use the same sign-in later.
+//
+// This phone keeps only the account's session token and its email (to show).
+// Signing out forgets both; deleting the account removes it and every saved copy
+// from the server straight away.
+(function (root) {
+  const HOME = 'https://dailies.teloone.au';
+  /* ios:cut */
+  const loc = root.location || {};
+  const own = /^https?:$/.test(loc.protocol || '') && loc.hostname !== 'appassets.androidplatform.net';
+  /* ios:end */
+  const API = /* ios:cut */ own ? '/api/account' : /* ios:end */ HOME + '/api/account';
+  const APP = 'dailies';
+  const KEY = 'account.v1';
+  const CODE_LEN = 6;
+
+  // ---- what this phone keeps ----
+  const kept = {
+    get() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
+    set(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch {} },
+  };
+  const me = () => kept.get();
+  const signedIn = () => !!(me() && me().token);
+
+  // What is saved: every key the games and the home screen keep, but never the
+  // account's own token, nor anything only this phone should hold (a group's
+  // member secret is kept, so the groups come back as the same person).
+  const SKIP = /^(account\.|updateLater$)/;
+  function snapshot() {
+    const data = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!SKIP.test(k)) data[k] = localStorage.getItem(k);
+      }
+    } catch {}
+    return data;
+  }
+  // A saved copy coming back: a key this phone doesn't have is taken as it is. A key
+  // both have keeps this phone's, except where the saved one is plainly further on
+  // (a longer record), so nothing played here is lost by signing in.
+  function restore(data) {
+    if (!data || typeof data !== 'object') return 0;
+    let n = 0;
+    for (const [k, v] of Object.entries(data)) {
+      if (SKIP.test(k) || typeof v !== 'string') continue;
+      let here = null;
+      try { here = localStorage.getItem(k); } catch {}
+      if (here === v) continue;
+      if (here == null || v.length > here.length) {
+        try { localStorage.setItem(k, v); n++; } catch {}
+      }
+    }
+    return n;
+  }
+
+  // ---- the server ----
+  async function call(path, { method = 'GET', body, token } = {}) {
+    const headers = { Accept: 'application/json' };
+    if (body) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = 'Bearer ' + token;
+    let res;
+    try { res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined }); }
+    catch { return { ok: false, why: 'net' }; }
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (res.ok) return { ok: true, data: data || {} };
+    if (res.status === 401) return { ok: false, why: 'signed-out' };
+    if (res.status === 429) return { ok: false, why: 'many' };
+    return { ok: false, why: (data && data.code) || 'net' };
+  }
+  const startEmail = email => call('/email', { method: 'POST', body: { email } });
+  const checkCode = (email, code) => call('/email/verify', { method: 'POST', body: { email, code } });
+  const withToken = (provider, idToken, extra = {}) => call('/' + provider, { method: 'POST', body: { idToken, ...extra } });
+
+  // Signed in: keep the session, bring back what was saved, then save this phone's.
+  async function arrive(data) {
+    kept.set({ token: data.token, email: data.email || '', via: data.via || 'email', saved: 0 });
+    await pull();
+    await push();
+    return true;
+  }
+  async function pull() {
+    const m = me();
+    if (!m) return false;
+    const r = await call('/data/' + APP, { token: m.token });
+    if (!r.ok) { if (r.why === 'signed-out') kept.set(null); return false; }
+    if (restore(r.data.data)) root.dispatchEvent(new Event('account-restored'));
+    return true;
+  }
+  let pushing = null;
+  async function push() {
+    const m = me();
+    if (!m) return false;
+    if (pushing) return pushing;
+    pushing = call('/data/' + APP, { method: 'PUT', token: m.token, body: { data: snapshot() } }).then(r => {
+      pushing = null;
+      if (r.ok) { const now = me(); if (now) kept.set({ ...now, saved: Date.now() }); }
+      else if (r.why === 'signed-out') kept.set(null);
+      return r.ok;
+    });
+    return pushing;
+  }
+  function signOut() { kept.set(null); }
+  async function remove() {
+    const m = me();
+    if (!m) return { ok: true };
+    const r = await call('', { method: 'DELETE', token: m.token });
+    if (r.ok || r.why === 'signed-out') { kept.set(null); return { ok: true }; }
+    return r;
+  }
+
+  // Emails: something@something.something, short enough, no spaces.
+  const cleanEmail = s => String(s || '').trim().toLowerCase();
+  const okEmail = s => s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+
+  root.Account = { me, signedIn, snapshot, restore, startEmail, checkCode, withToken, arrive, pull, push, signOut, remove, cleanEmail, okEmail, CODE_LEN, APP };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// ---- the pages ----
+(function () {
+  if (typeof document === 'undefined') return;
+  const A = window.Account;
+  const $ = id => document.getElementById(id);
+  const sheet = $('accountSheet'), del = $('deleteSheet');
+  if (!sheet) return;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const svg = s => { const t = document.createElement('template'); t.innerHTML = s.trim(); return t.content.firstChild; };
+
+  const ICON = {
+    apple: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.77-3.32-1.8-1.41-.14-2.76.83-3.47.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.75 2.27-1.6 2.78-.41 6.9 1.15 9.15.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.78.74 2.99.72 1.24-.02 2.02-1.12 2.77-2.23.88-1.28 1.24-2.52 1.26-2.59-.03-.01-2.4-.92-2.42-3.66ZM14.1 5.86c.63-.77 1.06-1.83.94-2.9-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.27Z"/></svg>',
+    google: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18A11 11 0 0 0 1 12c0 1.77.43 3.45 1.18 4.94l3.66-2.84Z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38Z"/></svg>',
+    email: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 5.5 8-5.5"/></svg>',
+    cloud: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="m9.5 13.5 2 2 3.5-3.5"/></svg>',
+    tick: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>',
+    chevron: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  };
+  const VIA = { apple: 'Apple', google: 'Google', email: 'email' };
+  const BAD = {
+    email: 'That doesn’t look like an email address.',
+    code: 'That code isn’t right. Check it and try again.',
+    expired: 'That code has run out. Send a new one.',
+    many: 'Too many tries. Wait a few minutes and try again.',
+    net: 'Can’t connect. Check your connection and try again.',
+    cancel: '',
+    unavailable: 'That way in isn’t available on this phone. Try another.',
+    delete: 'Couldn’t delete just now. Check your connection and try again.',
+  };
+
+  // Where we are: out (the ways in), email, code, in (signed in)
+  const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0 };
+  let hooks = { tellBack() {}, toApp() {} };
+
+  function ago(t) {
+    if (!t) return '';
+    const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 60) return 'just now';
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+    const d = Math.round(h / 24);
+    return `${d} day${d === 1 ? '' : 's'} ago`;
+  }
+
+  function draw() {
+    const body = $('accountBody'), v = st.view;
+    $('accountTitle').textContent = v === 'in' ? 'Account' : 'Sign in';
+    const bad = el('p', 'bad', st.bad);
+    bad.setAttribute('role', 'alert');
+    if (v === 'out') {
+      const hello = el('div', 'ac-welcome'), mark = el('div', 'ac-mark'), logo = document.querySelector('.brand svg').cloneNode(true);
+      logo.setAttribute('width', '96'); logo.setAttribute('height', '96');
+      const badge = el('span', 'ac-badge');
+      badge.append(svg(ICON.cloud));
+      mark.append(logo, badge);
+      hello.append(mark, el('p', 'ac-title', 'Keep your streaks'), el('p', 'ac-line', 'Sign in to save your streaks, stats and groups, and pick up on any phone. Dailies works just the same without it.'));
+      const ways = el('div', 'ac-ways');
+      const way = (id, cls, icon, text) => { const b = el('button', 'ac-way ' + cls); b.type = 'button'; b.dataset.act = id; b.disabled = st.busy; b.append(svg(icon), text); return b; };
+      ways.append(way('apple', 'ac-apple', ICON.apple, 'Continue with Apple'), way('google', 'ac-google', ICON.google, 'Continue with Google'), way('email', 'ac-email', ICON.email, 'Continue with email'));
+      const fine = el('p', 'ac-fine');
+      fine.innerHTML = 'No passwords, and nothing is ever posted for you.<br><a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a> · <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms of use</a>';
+      body.replaceChildren(hello, bad, ways, fine);
+    } else if (v === 'email') {
+      const form = el('form');
+      form.noValidate = true;
+      form.dataset.act = 'send';
+      const box = el('label', 'big ac-mail'), input = el('input');
+      Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('autocorrect', 'off');
+      input.setAttribute('aria-label', 'Your email');
+      box.append(input);
+      const go = el('button', 'btn btn-primary gs-go', 'Send code');
+      go.type = 'submit';
+      go.disabled = st.busy;
+      form.append(el('p', 'kick', 'Sign in with email'), el('p', 'ask', 'What’s your email?'), box, bad, go, el('p', 'ac-hint', 'We’ll email you a 6-digit code. No password needed.'));
+      body.replaceChildren(form);
+    } else if (v === 'code') {
+      const wrap = el('label', 'code-in'), input = el('input'), tiles = el('span', 'ctiles ac-tiles');
+      Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
+      input.setAttribute('pattern', '[0-9]*');
+      input.setAttribute('aria-label', 'The 6-digit code');
+      for (let i = 0; i < A.CODE_LEN; i++) tiles.append(el('i', i === Math.min(st.code.length, A.CODE_LEN - 1) ? 'at' : '', st.code[i] || ''));
+      tiles.setAttribute('aria-hidden', 'true');
+      wrap.append(tiles, input);
+      const sent = el('p', 'count');
+      sent.append('Sent to ', el('b', '', st.email));
+      const links = el('div', 'ac-links'), again = el('button', '', 'Send a new code'), other = el('button', '', 'Use another email');
+      again.type = other.type = 'button';
+      again.dataset.act = 'again';
+      other.dataset.act = 'other';
+      again.disabled = st.busy;
+      links.append(again, other);
+      body.replaceChildren(el('p', 'kick', 'Check your email'), el('p', 'ask', 'Enter the code'), sent, wrap, bad, links);
+    } else {
+      const m = A.me() || {};
+      const who = el('div', 'ac-who');
+      who.append(el('span', 'ac-avatar', (m.email || '?').slice(0, 1)), el('p', 'ac-mailname', m.email || 'Signed in'));
+      const via = el('p', 'ac-via', `Signed in with ${VIA[m.via] || 'email'}`);
+      who.append(via);
+      const keep = el('div', 'ac-kept');
+      for (const line of ['Streaks and stats', 'Every game’s progress', 'Your groups']) {
+        const row = el('div', 'ac-kept-row'), ok = el('span', 'ok');
+        ok.append(svg(ICON.tick));
+        row.append(ok, el('span', '', line));
+        keep.append(row);
+      }
+      const saved = el('p', 'ac-saved');
+      if (m.saved) saved.append('Saved ', el('b', '', ago(m.saved)), '. It saves by itself as you play.');
+      else saved.textContent = 'Saving…';
+      const rows = el('nav', 'about-links');
+      rows.setAttribute('aria-label', 'Account');
+      const row = (act, text, cls = '') => { const b = el('button', 'about-row ' + cls); b.type = 'button'; b.dataset.act = act; b.append(el('span', '', text)); return b; };
+      rows.append(row('signout', 'Sign out'), row('delete', 'Delete account', 'ac-danger'));
+      body.replaceChildren(who, keep, saved, rows, el('p', 'about-foot', 'A Telo One account, used only to save your progress'));
+    }
+  }
+
+  function go(view) {
+    st.view = view;
+    st.bad = '';
+    draw();
+    const f = view === 'email' ? $('acEmail') : view === 'code' ? $('acCode') : null;
+    if (f) setTimeout(() => f.focus(), 60);
+  }
+  function say(why) { st.bad = BAD[why] != null ? BAD[why] : BAD.net; const p = $('accountBody').querySelector('.bad'); if (p) p.textContent = st.bad; }
+  function busy(on) { st.busy = on; $('accountBody').querySelectorAll('button').forEach(b => { if (b.dataset.act !== 'other') b.disabled = on; }); }
+
+  function open() {
+    st.view = A.signedIn() ? 'in' : 'out';
+    st.bad = '';
+    draw();
+    if (!sheet.open) sheet.showModal();
+    hooks.tellBack();
+    if (A.signedIn()) A.push().then(() => { if (sheet.open && st.view === 'in') draw(); });
+  }
+  // Back: a step back, or out.
+  function back() {
+    const to = { email: 'out', code: 'email' }[st.view];
+    if (!to) return false;
+    go(to);
+    return true;
+  }
+  $('accountBack').addEventListener('click', () => { if (!back()) sheet.close(); });
+  sheet.addEventListener('close', () => { label(); hooks.tellBack(); });
+
+  async function sendCode() {
+    const email = A.cleanEmail(($('acEmail') || {}).value || st.email);
+    st.email = email;
+    if (!A.okEmail(email)) return say('email');
+    busy(true);
+    const r = await A.startEmail(email);
+    busy(false);
+    if (!r.ok) return say(r.why);
+    st.code = '';
+    st.sentAt = Date.now();
+    go('code');
+  }
+  async function tryCode() {
+    busy(true);
+    const r = await A.checkCode(st.email, st.code);
+    if (!r.ok) {
+      busy(false);
+      st.code = '';
+      draw();
+      $('acCode').focus();
+      return say(r.why);
+    }
+    await A.arrive(r.data);
+    busy(false);
+    go('in');
+  }
+  // Apple and Google: the app signs in natively and hands back the provider's
+  // token (accountToken below); the website uses the providers' own pages.
+  let pending = null;
+  function withProvider(provider) {
+    say('cancel');
+    busy(true);
+    pending = provider;
+    hooks.toApp({ type: 'signIn', provider });
+    // No app to answer (a browser): the website's way, by the provider's page.
+    if (!window.ladderApp && !(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ladder)) {
+      location.href = `/api/account/${provider}/start?back=${encodeURIComponent(location.pathname)}`;
+    }
+  }
+  // The app's answer: { provider, idToken, name? } or { provider, error }
+  window.accountToken = async msg => {
+    if (!pending) return;
+    pending = null;
+    if (!msg || msg.error || !msg.idToken) { busy(false); return say(msg && msg.error === 'cancel' ? 'cancel' : 'unavailable'); }
+    const r = await A.withToken(msg.provider, msg.idToken, msg.nonce ? { nonce: msg.nonce } : {});
+    if (!r.ok) { busy(false); return say(r.why); }
+    await A.arrive(r.data);
+    busy(false);
+    go('in');
+  };
+
+  $('accountBody').addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.act === 'send' && !st.busy) sendCode(); });
+  $('accountBody').addEventListener('input', e => {
+    if (e.target.id !== 'acCode') return;
+    st.code = e.target.value.replace(/\D/g, '').slice(0, A.CODE_LEN);
+    e.target.value = st.code;
+    const tiles = $('accountBody').querySelectorAll('.ac-tiles i');
+    tiles.forEach((t, i) => { t.textContent = st.code[i] || ''; t.className = i === Math.min(st.code.length, A.CODE_LEN - 1) ? 'at' : ''; });
+    say('cancel');
+    if (st.code.length === A.CODE_LEN && !st.busy) tryCode();
+  });
+  $('accountBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.tagName === 'FORM') return;
+    const act = b.dataset.act;
+    if (act === 'email') go('email');
+    else if (act === 'apple' || act === 'google') withProvider(act);
+    else if (act === 'again') { st.email && sendCode(); }
+    else if (act === 'other') go('email');
+    else if (act === 'signout') { A.signOut(); go('out'); }
+    else if (act === 'delete') { $('deleteBad').textContent = ''; del.showModal(); hooks.tellBack(); }
+  });
+  del.addEventListener('click', e => { if (e.target === del || e.target.closest('[data-close]')) del.close(); });
+  del.addEventListener('close', () => hooks.tellBack());
+  $('deleteGo').addEventListener('click', async () => {
+    $('deleteGo').disabled = true;
+    const r = await A.remove();
+    $('deleteGo').disabled = false;
+    if (!r.ok) { $('deleteBad').textContent = BAD.delete; return; }
+    del.close();
+    go('out');
+  });
+
+  // The menu's row: Sign in, or Account once signed in.
+  function label() { const l = $('accountLabel'); if (l) l.textContent = A.signedIn() ? 'Account' : 'Sign in'; }
+  label();
+
+  // Saves by itself: when the app goes to the background, and coming back.
+  document.addEventListener('visibilitychange', () => { if (A.signedIn()) (document.hidden ? A.push() : A.pull()); });
+  if (A.signedIn()) A.pull();
+
+  window.AccountUI = {
+    open, back, label, draw, st,
+    hook(h) { hooks = { ...hooks, ...h }; },
+    sheets: [del, sheet],
+  };
+})();
