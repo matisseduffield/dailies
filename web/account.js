@@ -211,12 +211,14 @@
       big.append(svg(ICON[main]), el('span', '', NAME[main]));
       pin.append(big);
       if (all.length > 1) {
-        const row = el('div', 'ac-rounds');
+        // The others: smaller pills side by side (one wide pill if only email is left).
+        const SHORT = { apple: 'Apple', google: 'Google', email: all.length > 2 ? 'Email' : 'Continue with email' };
+        const row = el('div', 'ac-more');
         for (const w of all.slice(1)) {
-          const b = el('button', 'ac-round ac-' + w);
+          const b = el('button', 'ac-small ac-' + w);
           b.type = 'button'; b.dataset.act = w; b.disabled = st.busy;
           b.setAttribute('aria-label', NAME[w]);
-          b.append(svg(ICON[w]));
+          b.append(svg(ICON[w]), el('span', '', SHORT[w]));
           row.append(b);
         }
         pin.append(row);
@@ -230,14 +232,14 @@
       form.noValidate = true;
       form.dataset.act = 'send';
       const top = el('div', 'ac-head');
-      top.append(mini(), el('p', 'ac-h1', 'What’s your email?'), el('p', 'ac-sub', 'We’ll send you a 6-digit code.'));
+      top.append(mini(), el('p', 'ac-h1', 'What’s your email?'));
       const box = el('label', 'ac-field'), input = el('input');
       Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
       input.setAttribute('aria-label', 'Your email');
       box.append(input);
-      const go = el('button', 'ac-btn ac-go', 'Send code');
+      const go = el('button', 'ac-btn ac-go', 'Continue');
       go.type = 'submit';
       go.disabled = st.busy;
       form.append(top, box, bad, go);
@@ -248,7 +250,7 @@
       const change = el('button', 'ac-link', 'Change');
       change.type = 'button';
       change.dataset.act = 'other';
-      sent.append('Sent to ', el('b', '', st.email), '. ', change);
+      sent.append('Sent to ', el('b', '', st.email), ' ', change);
       top.append(mini(), el('p', 'ac-h1', 'Enter the code'), sent);
       const wrap = el('label', 'ac-code'), input = el('input'), tiles = el('span', 'ac-digits');
       Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
