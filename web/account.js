@@ -174,7 +174,7 @@
   // The ways in besides email: the ones this app can do itself (its info says).
   let ways = [];
   // Where we are: out (the ways in), email, code, in (signed in)
-  const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0 };
+  const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0, intro: false };
   let hooks = { tellBack() {}, toApp() {} };
 
   function ago(t) {
@@ -194,6 +194,7 @@
     $('accountTitle').textContent = v === 'in' ? 'Account' : 'Sign in';
     // Signing in: the page speaks for itself, so the bar keeps only Back.
     sheet.classList.toggle('ac-bare', v !== 'in');
+    sheet.classList.toggle('ac-intro', !!st.intro && v === 'out');
     clearInterval(tick);
     const bad = el('p', 'bad', st.bad);
     bad.setAttribute('role', 'alert');
@@ -234,11 +235,11 @@
       const top = el('div', 'ac-head');
       top.append(mini(), el('p', 'ac-h1', 'What’s your email?'));
       const box = el('label', 'ac-field'), input = el('input');
-      Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
+      Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'name@email.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
       input.setAttribute('aria-label', 'Your email');
-      box.append(input);
+      box.append(svg(ICON.email), input);
       const go = el('button', 'ac-btn ac-go', 'Continue');
       go.type = 'submit';
       go.disabled = st.busy;
@@ -329,16 +330,16 @@
     m.append(el('div', 'ac-ring'), core, badge);
     return m;
   }
-  // Signed in: a moment to see it worked, then the account.
+  // Signed in: straight on, with a short note at the top.
   function done() {
     busy(false);
-    st.view = 'ok';
-    sheet.classList.add('ac-bare');
-    const ok = el('div', 'ac-ok'), tickc = el('div', 'ac-tick');
-    tickc.append(svg(ICON.tick));
-    ok.append(tickc, el('p', 'ac-h1', 'You’re in'), el('p', 'ac-sub', 'Your streaks are saved.'));
-    $('accountBody').replaceChildren(ok);
-    setTimeout(() => { if (st.view === 'ok') go('in'); }, 1400);
+    if (st.intro) sheet.close(); else go('in');
+    const t = el('div', 'ac-toast');
+    t.setAttribute('role', 'status');
+    t.append(svg(ICON.tick), el('span', '', 'Signed in'));
+    (sheet.open ? sheet : document.body).append(t);
+    requestAnimationFrame(() => t.classList.add('on'));
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 2000);
   }
 
   function go(view) {
@@ -351,6 +352,15 @@
   function say(why) { st.bad = BAD[why] != null ? BAD[why] : BAD.net; const p = $('accountBody').querySelector('.bad'); if (p) p.textContent = st.bad; }
   function busy(on) { st.busy = on; $('accountBody').querySelectorAll('button').forEach(b => { if (b.dataset.act !== 'other') b.disabled = on; }); }
 
+  // First run: once, the sign-in page with Skip. Not over anything else open.
+  const INTRO = 'account.intro';
+  function intro() {
+    if (A.signedIn() || sheet.open) return;
+    try { if (localStorage.getItem(INTRO)) return; localStorage.setItem(INTRO, '1'); } catch { return; }
+    if (document.querySelector('dialog[open]')) return;
+    st.intro = true;
+    open();
+  }
   function open() {
     st.view = A.signedIn() ? 'in' : 'out';
     st.bad = '';
@@ -367,7 +377,8 @@
     return true;
   }
   $('accountBack').addEventListener('click', () => { if (!back()) sheet.close(); });
-  sheet.addEventListener('close', () => { clearInterval(tick); label(); hooks.tellBack(); });
+  sheet.addEventListener('close', () => { clearInterval(tick); st.intro = false; sheet.classList.remove('ac-intro'); label(); hooks.tellBack(); });
+  $('accountSkip').addEventListener('click', () => sheet.close());
 
   async function sendCode() {
     const email = A.cleanEmail(($('acEmail') || {}).value || st.email);
@@ -455,7 +466,7 @@
   if (A.signedIn()) A.pull();
 
   window.AccountUI = {
-    open, back, label, draw, st,
+    open, intro, back, label, draw, st,
     ways(list) { ways = Array.isArray(list) ? list.filter(w => w === 'apple' || w === 'google') : []; if (sheet.open && st.view === 'out') draw(); },
     hook(h) { hooks = { ...hooks, ...h }; },
     sheets: [del, sheet],
