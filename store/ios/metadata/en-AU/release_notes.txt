@@ -1,4 +1,4 @@
-Small fixes and polish:
-- Dailies now follows your iPhone's text size.
-- The date at the top of a game stays on one line on smaller screens.
-- The countdown to the next puzzle reads more cleanly on the hour.
+Optional accounts:
+- Sign in with Apple, Google or a code sent to your email to keep your streaks, stats and groups, and pick up on a new phone.
+- Signing in is optional. Dailies works just the same without it.
+- You can sign out or delete your account at any time from Account.
