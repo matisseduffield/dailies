@@ -13,7 +13,9 @@ the other apps can sign in to the same account later from the same server.
 ## Ways in (no passwords)
 
 - **Email**: a 6-digit code, kept as a hash for 10 minutes and 5 tries. Sent with
-  Cloudflare Email Service (the `EMAIL` send_email binding) from no-reply@teloone.au.
+  Resend (`RESEND_API_KEY`, a Worker secret) from `MAIL_FROM` (default
+  no-reply@teloone.au). Resend's free plan: 100 a day, 3,000 a month, shared with
+  everything else on the account; past it, email sign-in says it is busy.
   Limits: 5 codes an hour to one address, 20 an hour from one network.
 - **Apple** (iPhone app only): Sign in with Apple, with a nonce. Token audience: the
   bundle id, in the Worker var `APPLE_AUDIENCES`.
@@ -53,8 +55,9 @@ longer one (the record further on), and the two groups lists are joined.
 ## Setting it up
 
 1. Tables: `npx.cmd --yes wrangler@4 d1 migrations apply dailies --remote`.
-2. Email: Workers Paid (Free only sends to verified addresses), onboard
-   teloone.au in Email Service, add `[[send_email]] name = "EMAIL"` to wrangler.toml.
+2. Email: a Resend API key (sending only) as the secret:
+   `npx.cmd --yes wrangler@4 secret put RESEND_API_KEY`, and `MAIL_FROM` if the
+   verified domain is not teloone.au.
 3. Vars: `APPLE_AUDIENCES = "com.matisseduffield.ladder"`, `GOOGLE_AUDIENCES` the
    web and iOS client ids; client ids also in `app/build.gradle.kts`
    (`GOOGLE_WEB_CLIENT_ID`) and `ios/Shell/SignIn.swift` (`googleClient`).

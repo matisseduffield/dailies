@@ -167,6 +167,7 @@
     net: 'Can’t connect. Check your connection and try again.',
     cancel: '',
     unavailable: 'That way in isn’t available on this phone. Try another.',
+    'no-mail': 'Email sign-in is busy right now. Try again later, or use another way in.',
     delete: 'Couldn’t delete just now. Check your connection and try again.',
   };
 

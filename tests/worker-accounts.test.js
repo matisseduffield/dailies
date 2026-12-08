@@ -51,7 +51,8 @@ async function setup() {
   const apple = await keyPair('a1'), google = await keyPair('g1');
   const env = {
     DB: fakeD1(),
-    EMAIL: { send: async m => { mail.push(m); return { messageId: 'x' }; } },
+    RESEND_API_KEY: 're_test',
+    MAIL_FETCH: async (url, init) => { assert.equal(url, 'https://api.resend.com/emails'); const m = JSON.parse(init.body); mail.push({ ...m, to: m.to[0] }); return new Response('{"id":"x"}', { status: mail.busy ? 429 : 200 }); },
     APPLE_AUDIENCES: 'com.matisseduffield.ladder',
     GOOGLE_AUDIENCES: 'web-client.apps.googleusercontent.com',
     TEST_KEYS: { apple: [apple.pub], google: [google.pub] },
@@ -114,10 +115,12 @@ test('email: codes to one address are limited', { skip }, async () => {
   assert.equal((await call('POST', '/email', { body: { email: 'a@b.co' } })).status, 429);
 });
 
-test('email: no mail binding is said plainly', { skip }, async () => {
-  const { call, env } = await setup();
-  delete env.EMAIL;
+test('email: no mail key, or the day’s mail used up, is said plainly', { skip }, async () => {
+  const { call, env, mail } = await setup();
+  mail.busy = true;
   assert.equal((await call('POST', '/email', { body: { email: 'a@b.co' } })).body.code, 'no-mail');
+  delete env.RESEND_API_KEY;
+  assert.equal((await call('POST', '/email', { body: { email: 'c@d.co' } })).body.code, 'no-mail');
 });
 
 test('Google and Apple: tokens checked; the same address is one account', { skip }, async () => {

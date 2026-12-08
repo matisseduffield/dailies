@@ -639,7 +639,7 @@ const SIGN_INS = 30; // sign-ins from one network an hour
 const SESSION_DAYS = 365; // a session unused this long is ended
 const ACCOUNT_DAYS = 730; // an account unused this long is deleted, with its copies
 const TOKEN = /^Bearer ([A-Za-z0-9_-]{43})$/;
-const MAIL_FROM = { email: 'no-reply@teloone.au', name: 'Dailies' };
+const MAIL_FROM = 'Dailies <no-reply@teloone.au>';
 
 const cleanEmail = s => (typeof s === 'string' ? s.trim().toLowerCase() : '');
 const codeHash = (email, code) => sha256(`telo one sign-in ${email}.${code}`);
@@ -737,15 +737,27 @@ async function signedIn(db, request, now) {
 }
 const audiencesOf = (env, name) => String((env && env[name]) || '').split(',').map(x => x.trim()).filter(Boolean);
 
+// The code goes out through Resend (RESEND_API_KEY, a Worker secret, never in this
+// repository), from MAIL_FROM (a var: a sender on a domain verified in Resend). Its free
+// plan sends 100 a day: past that, email sign-in says it is busy and Apple and Google,
+// which cost nothing, still work.
 async function sendCode(env, email, code) {
-  if (!env.EMAIL || typeof env.EMAIL.send !== 'function') refuse(503, 'Email sign-in is not available', 'no-mail');
+  if (!env.RESEND_API_KEY) refuse(503, 'Email sign-in is not available', 'no-mail');
   const text = `Your Dailies sign-in code is ${code}\n\nIt works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.\n\nDailies, by Telo One`;
   const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#17181B">` +
     `<p style="font-size:16px;margin:0 0 16px">Your Dailies sign-in code is</p>` +
     `<p style="font-size:34px;font-weight:600;letter-spacing:6px;margin:0 0 16px;color:#2C53C4">${code}</p>` +
     `<p style="font-size:14px;color:#5F6168;margin:0">It works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p></div>`;
-  try { await env.EMAIL.send({ from: MAIL_FROM, to: email, subject: `${code} is your Dailies code`, text, html }); }
-  catch { refuse(503, 'Try again', 'try-again'); }
+  let res;
+  try {
+    res = await (env.MAIL_FETCH || fetch)('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [email], subject: `${code} is your Dailies code`, text, html }),
+    });
+  } catch { refuse(503, 'Try again', 'try-again'); }
+  if (res.status === 429) refuse(503, 'Email sign-in is busy', 'no-mail');
+  if (!res.ok) refuse(503, 'Try again', 'try-again');
 }
 
 async function accountApi(request, env, url, body, now) {
