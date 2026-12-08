@@ -909,7 +909,7 @@
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   $('land').setAttribute('d', M.land);

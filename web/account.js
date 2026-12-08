@@ -267,7 +267,9 @@
     } else {
       const m = A.me() || {};
       const who = el('div', 'ac-who');
-      who.append(el('span', 'ac-avatar', (m.email || '?').slice(0, 1)), el('p', 'ac-mailname', m.email || 'Signed in'));
+      const badge = el('span', 'ac-avatar');
+      badge.append(svg(ICON.cloud));
+      who.append(badge, el('p', 'ac-mailname', m.email || 'Signed in'));
       const via = el('p', 'ac-via', `Signed in with ${VIA[m.via] || 'email'}`);
       who.append(via);
       const keep = el('div', 'ac-kept');
@@ -459,7 +461,7 @@
 
   // The menu's row: Sign in, or Account once signed in.
   // Settings' account row: who is signed in, or the way to sign in.
-  const PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5.5 19.5c1.2-3 3.7-4.6 6.5-4.6s5.3 1.6 6.5 4.6"/></svg>';
+  const CLOUD_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 16v-5M9.8 13.2 12 11l2.2 2.2"/></svg>';
   function label() {
     const l = $('accountLabel'), sub = $('accountSub'), av = $('accountAvatar');
     if (!l) return;
@@ -467,11 +469,11 @@
     if (m && m.token) {
       l.textContent = m.email || 'Account';
       if (sub) sub.textContent = `Signed in with ${VIA[m.via] || 'email'}`;
-      if (av) av.textContent = (m.email || '?').slice(0, 1);
+      if (av) av.replaceChildren(svg(ICON.cloud));
     } else {
       l.textContent = 'Sign in';
       if (sub) sub.textContent = 'Save your streaks on every phone';
-      if (av) av.replaceChildren(svg(PERSON));
+      if (av) av.replaceChildren(svg(CLOUD_UP));
     }
   }
   label();

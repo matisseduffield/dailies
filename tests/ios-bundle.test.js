@@ -114,7 +114,7 @@ test('the pages and the app say the same things to each other', () => {
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
-  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme'].sort());
+  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme', 'rate'].sort());
   // What the shell tells a page, the copy listens for.
   // SignIn.swift answers Continue with Apple or Google, through the shell.
   const told = new Set([...(shell + read(ROOT, 'ios/Shell/SignIn.swift')).matchAll(/"type": "(\w+)"/g)].map(m => m[1]));

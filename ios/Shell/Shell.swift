@@ -189,6 +189,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             Notices.ask { [weak self] allowed in self?.send(["type": "notifications", "allowed": allowed]) }
         case "notify":
             Notices.replace(msg["items"] as? [[String: Any]] ?? [])
+        case "rate":
+            if let review = URL(string: "https://apps.apple.com/app/id6833403020?action=write-review") { UIApplication.shared.open(review) }
         case "openSettings":
             if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
         case "signIn":

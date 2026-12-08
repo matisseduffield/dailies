@@ -335,6 +335,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     mark = at;
     $('time').textContent = L.clock(play.ms);
   }
+  if (localStorage.getItem('hub.timer') === 'false') $('time').style.visibility = 'hidden';
 
   // ---- drawing ----
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -871,7 +872,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   // Days gone by only need what the stats read, and the marks a finished grid
