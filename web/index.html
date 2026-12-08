@@ -21,6 +21,7 @@
 <!-- ios:end -->
 <link rel="preload" href="fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="shared.css?v=6">
+<script src="theme.js?v=1"></script>
 <style>
 /* The list runs past a short screen: the page grows, so the bottom padding stays clear of the home bar */
 .app { height: auto; min-height: 100dvh; padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
@@ -301,23 +302,87 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .name-body input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .big::after { transition: none; } }
 
+/* ---- Settings ---- */
+.set-account { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 14px 16px; background: var(--surface); border: 0; border-radius: 22px; color: var(--ink); text-align: left; font: inherit; }
+.set-account > svg { flex: none; color: var(--faint); }
+.set-avatar { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); }
+.set-avatar svg { width: 28px; height: 28px; }
+.set-who { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.set-who > span { font-size: 1.125rem; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-who small { font-size: .875rem; line-height: 1.3; color: var(--muted); }
+.sheet-body .set-label { margin: 16px 0 -2px; padding: 0 8px; font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.set-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 12px 12px; background: var(--surface); border-radius: 22px; }
+.set-seg button { display: grid; justify-items: center; gap: 10px; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: .9375rem; font-weight: 600; transition: color .25s; }
+.set-seg button[aria-checked="true"] { color: var(--accent); }
+/* A little screen of each: light, dark, and half of each for System */
+.set-prev { position: relative; display: grid; align-content: start; gap: 5px; width: 100%; max-width: 92px; aspect-ratio: 4 / 3; padding: 12px 11px; border-radius: 14px; background: #F0F1F3; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); overflow: hidden; transition: box-shadow .25s, transform .25s; }
+.set-prev i { display: block; height: 9px; border-radius: 4px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.set-prev i + i { width: 62%; background: #2C53C4; box-shadow: none; }
+.set-prev-dark { background: #171719; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.set-prev-dark i { background: #2F2F2F; box-shadow: none; }
+.set-prev-dark i + i { background: #85A2FF; }
+.set-prev-system::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 50%, #171719 50%); }
+.set-prev-system i { position: relative; z-index: 1; background: linear-gradient(90deg, #FFFFFF 50%, #2F2F2F 50%); }
+.set-prev-system i + i { background: linear-gradient(90deg, #2C53C4 50%, #85A2FF 50%); }
+.set-seg button[aria-checked="true"] .set-prev { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--accent); transform: scale(1.02); }
+@media (prefers-reduced-motion: reduce) { .set-prev, .set-seg button { transition: none; } }
+.set-card { display: flex; flex-direction: column; padding: 2px 16px; background: var(--surface); border-radius: 22px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; margin: 0; padding: 8px 0; background: none; border: 0; color: var(--ink); text-align: left; text-decoration: none; font: inherit; }
+.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-row[hidden] { display: none; }
+.set-row > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 1.0625rem; line-height: 1.3; }
+.set-row > span > span { display: block; }
+.set-row small { font-size: .8125rem; line-height: 1.25; color: var(--muted); }
+.set-row small:empty { display: none; }
+.set-row > svg { flex: none; color: var(--faint); }
+.set-row .switch { flex: none; }
+.set-row[aria-checked="true"] .switch { background: var(--accent); }
+.set-row[aria-checked="true"] .switch::after { transform: translateX(16px); }
+#remindTime { min-width: 112px; height: 40px; padding: 0 12px; background: var(--accent-soft); border: 0; border-radius: 12px; color: var(--accent); font: inherit; font-size: 1rem; font-weight: 600; text-align: center; }
+/* ios:cut */
+#version[data-state="available"] #versionLabel { color: var(--accent); }
+/* ios:end */
+
 /* ---- Account ----
    Optional, and never in the way: reached only from More. Signed out, a welcome and the
    three ways in; signed in, who you are, what is kept, and the way out or to delete it. */
 /* Signing in: no title in the bar, the page says it. */
 .aboutpg.ac-bare .sheet-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Welcome: your games in a loose fan, a short promise, the ways in at the foot */
-.ac-hero { display: grid; justify-items: center; gap: 8px; margin: auto 0; padding: 0 8px; text-align: center; }
-.ac-fan { position: relative; width: 264px; height: 176px; margin-bottom: 14px; }
-.ac-fan > svg { position: absolute; width: 76px; height: 76px; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .14)); }
-.ac-fan > svg:nth-child(1) { left: 8px; top: 46px; transform: rotate(-14deg); }
-.ac-fan > svg:nth-child(2) { left: 64px; top: 10px; transform: rotate(-6deg); }
-.ac-fan > svg:nth-child(3) { left: 124px; top: 2px; transform: rotate(5deg); }
-.ac-fan > svg:nth-child(4) { left: 180px; top: 44px; transform: rotate(13deg); }
-.ac-fan > svg:nth-child(5) { left: 90px; top: 78px; width: 86px; height: 86px; transform: rotate(-2deg); }
-.ac-fan[data-n="1"] > svg:nth-child(1) { left: 82px; top: 20px; width: 100px; height: 100px; transform: none; }
-.sheet-body .ac-h1 { max-width: 320px; font-size: 2rem; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
-.sheet-body .ac-sub { max-width: 310px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
+.ac-head { display: grid; justify-items: center; gap: 8px; padding: 18px 4px 28px; text-align: center; }
+/* Signing in sits on a soft glow of the accent */
+.aboutpg.ac-bare { overflow: hidden; }
+.aboutpg.ac-bare::before { content: ""; position: absolute; left: -20%; right: -20%; top: -10%; height: 60%; pointer-events: none; background: radial-gradient(50% 50% at 50% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent); filter: blur(40px); }
+.aboutpg.ac-bare > * { position: relative; }
+.aboutpg.ac-bare .sheet-head { background: transparent; }
+/* The Orbit */
+.ac-hero { flex: 1; display: grid; place-items: center; min-height: 280px; }
+.ac-orbit { position: relative; width: 300px; height: 300px; }
+.ac-glow { position: absolute; inset: 40px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%); filter: blur(18px); animation: ac-pulse 4s ease-in-out infinite; }
+.ac-ring { position: absolute; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.ac-r1 { inset: 20px; }
+.ac-r2 { inset: 70px; border-style: dashed; }
+.ac-orbit .ac-core { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%, -50%); filter: drop-shadow(0 14px 30px color-mix(in srgb, var(--accent) 50%, transparent)); }
+.ac-core svg { display: block; width: 100%; height: 100%; }
+.ac-spin { position: absolute; inset: 20px; animation: ac-spin 24s linear infinite; }
+.ac-spin span { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; }
+.ac-spin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .18)); animation: ac-spin 24s linear infinite reverse; }
+@keyframes ac-spin { to { transform: rotate(360deg); } }
+@keyframes ac-pulse { 50% { opacity: .55; transform: scale(.92); } }
+/* Its small form, over email and code */
+.ac-mini { position: relative; width: 84px; height: 84px; margin: 0 0 22px; }
+.ac-mini .ac-core { position: absolute; inset: 10px; filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.ac-mini .ac-ring { inset: -6px; border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent); animation: ac-spin 18s linear infinite; }
+.ac-badge { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on-ink); box-shadow: 0 0 0 4px var(--bg); }
+.ac-badge svg { width: 18px; height: 18px; }
+/* Signed in: a short note at the top */
+.ac-toast { position: fixed; z-index: 10; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 12px; border-radius: 20px; background: var(--ink); color: var(--bg); font-size: .9375rem; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); transform: translate(-50%, -12px); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+@keyframes ac-pop { from { transform: scale(.6); opacity: 0; } }
+.ac-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.ac-toast svg { width: 16px; height: 16px; color: var(--pos); }
+@media (prefers-reduced-motion: reduce) { .ac-spin, .ac-spin svg, .ac-glow, .ac-mini .ac-ring { animation: none; } .ac-toast { transition: none; } }
+.sheet-body .ac-h1 { font-size: 2.125rem; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
+.sheet-body .ac-sub { font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
 .ac-sub b { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
 /* The foot: buttons in thumb reach, held to the bottom */
 .ac-pin { display: grid; gap: 12px; margin-top: auto; padding: 18px 0 max(18px, env(safe-area-inset-bottom, 0px)); }
@@ -329,6 +394,11 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .ac-google { background: #FFFFFF; box-shadow: inset 0 0 0 1px #747775; color: #1F1F1F; font-weight: 500; }
 .ac-email { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
 .ac-btn.ac-email { background: var(--accent); box-shadow: none; color: var(--on-ink); }
+.ac-more { display: flex; gap: 10px; }
+.ac-small { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 14px; border: 0; border-radius: 24px; font: inherit; font-size: .9375rem; font-weight: 600; }
+.ac-small svg { flex: none; width: 18px; height: 18px; }
+.ac-small:active { opacity: .75; }
+.ac-small:disabled { opacity: .5; }
 .ac-rounds { display: flex; justify-content: center; gap: 16px; padding: 2px 0 4px; }
 .ac-round { display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; }
 .ac-round svg { width: 24px; height: 24px; }
@@ -344,29 +414,36 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .sheet-body .ac-fine { font-size: .8125rem; line-height: 1.4; color: var(--muted); text-align: center; }
 .ac-fine a { color: var(--muted); text-decoration: none; }
 /* Email and code: an icon, one question, the field, the button */
-.ac-step { display: flex; flex-direction: column; flex: 1; }
-.ac-top { display: grid; justify-items: center; gap: 8px; margin-bottom: 26px; text-align: center; }
-.ac-topic { display: grid; place-items: center; width: 64px; height: 64px; margin: 22px 0 10px; border-radius: 20px; background: var(--accent-soft); color: var(--accent); }
-.ac-topic svg { width: 30px; height: 30px; }
-.ac-field { display: grid; gap: 8px; }
-.ac-field span { padding-left: 4px; font-size: .875rem; font-weight: 600; color: var(--muted); }
-.ac-field input { width: 100%; height: 60px; padding: 0 18px; background: var(--surface); border: 0; border-radius: 16px; outline: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1.25rem; }
-.ac-field input:focus { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
-.ac-step .bad { margin-top: 10px; }
+.ac-step { display: grid; gap: 12px; }
+.ac-step .ac-head { padding-bottom: 16px; }
+.ac-field { position: relative; display: block; }
+.ac-field svg { position: absolute; left: 18px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); color: var(--muted); pointer-events: none; transition: color .2s; }
+.ac-field input { width: 100%; height: 58px; padding: 0 18px 0 52px; background: var(--surface); border: 0; border-radius: 18px; outline: none; box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06); color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 1.125rem; transition: box-shadow .2s; }
+.ac-field input::placeholder { color: var(--faint, var(--muted)); }
+.ac-field input:focus { box-shadow: inset 0 0 0 1.5px var(--accent), 0 8px 24px color-mix(in srgb, var(--accent) 14%, transparent); }
+.ac-field:focus-within svg { color: var(--accent); }
+/* First run: Skip instead of Back */
+.ac-skip { display: none; margin-left: auto; min-height: 44px; padding: 0 6px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 1rem; font-weight: 600; }
+.aboutpg.ac-intro .ac-skip { display: block; }
+.aboutpg.ac-intro #accountBack { visibility: hidden; }
+.ac-step .bad:empty, .sheet-body > .bad:empty { display: none; }
+.ac-go { margin-top: 4px; background: linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #8A5CFF)); }
 .ac-code { position: relative; display: block; }
 .ac-code input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: 16px; caret-color: transparent; }
-.ac-digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-.ac-digits i { display: grid; place-items: center; height: 68px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 1.875rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ac-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.ac-digits i { display: grid; place-items: center; min-width: 0; height: 64px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); box-shadow: inset 0 0 0 1px var(--line); font-size: 1.875rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ac-digits i:not(:empty) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); animation: ac-pop .25s cubic-bezier(.2, 1.4, .4, 1); }
 .ac-code:focus-within .ac-digits i.at { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
 .ac-code:focus-within .ac-digits i.at:empty::after { content: ""; width: 2px; height: 30px; border-radius: 1px; background: var(--accent); animation: ac-blink 1s steps(1) infinite; }
 @keyframes ac-blink { 50% { opacity: 0; } }
-.ac-again { font-size: .9375rem; color: var(--muted); text-align: center; }
+.sheet-body .ac-again { min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 4px; font-size: .9375rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ac-again b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
-.ac-link { display: inline; min-height: 44px; padding: 0 2px; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; }
+.ac-link { display: inline; padding: 0; background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; }
 .ac-link:disabled { color: var(--faint); }
 /* Signed in: who, then what is kept, then the rows */
 .ac-who { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px 24px; background: var(--surface); border-radius: 22px; text-align: center; }
-.ac-avatar { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 8px; border-radius: 50%; background: var(--accent); color: var(--on-ink); font-size: 2rem; font-weight: 500; line-height: 1; text-transform: uppercase; }
+.ac-avatar { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 22px; background: var(--accent-soft); color: var(--accent); }
+.ac-avatar svg { width: 38px; height: 38px; }
 .sheet-body .ac-mailname { max-width: 100%; font-size: 1.25rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
 .sheet-body .ac-via { display: inline-flex; align-items: center; gap: 6px; font-size: .9375rem; color: var(--muted); }
 .ac-kept { display: grid; padding: 6px 18px; background: var(--surface); border-radius: 22px; }
@@ -411,10 +488,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </header>
   <div class="menu" id="menu" role="menu" hidden>
     <button class="menu-row" id="shareAll" type="button" role="menuitem" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 13v5.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V13"/></svg><span id="shareLabel">Share today</span></button>
-    <button class="menu-row" id="remindToggle" type="button" role="menuitemcheckbox" aria-checked="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4.5 1.6 6 2 6.5H4c.4-.5 2-2 2-6.5ZM10 20a2.2 2.2 0 0 0 4 0"/></svg><span id="remindText">Remind me at 6 pm</span><svg class="tick" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg></button>
     <button class="menu-row" id="groupsRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 13.6c2.1.9 3.5 3.1 3.5 5.9"/></svg><span>Groups</span></button>
-    <button class="menu-row" id="accountRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.2 3.4-3.4 5.8-3.4s4.5 1.2 5.8 3.4"/></svg><span id="accountLabel">Sign in</span></button>
-    <button class="menu-row" id="version" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.7" r=".5" fill="currentColor"/></svg><span id="versionLabel">About</span></button>
+    <button class="menu-row" id="settingsRow" type="button" role="menuitem"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
   </div>
 
   <!-- ios:cut -->
@@ -471,6 +546,42 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       <!-- ios:end -->
     </nav>
     <p class="about-foot">Made in Adelaide by Telo One</p>
+  </div>
+</dialog>
+
+<!-- Settings: the account, how it looks, the daily reminder, and About -->
+<dialog class="sheet aboutpg" id="settingsSheet" aria-labelledby="settingsTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" type="button" data-close aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
+    <h2 id="settingsTitle" tabindex="-1" autofocus>Settings</h2>
+  </div>
+  <div class="sheet-body">
+    <button class="set-account" id="accountRow" type="button"><span class="set-avatar" id="accountAvatar" aria-hidden="true"></span><span class="set-who"><span id="accountLabel">Sign in</span><small id="accountSub">Save your streaks on every phone</small></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <p class="set-label" id="themeLabel">Appearance</p>
+    <div class="set-seg" id="themePick" role="radiogroup" aria-labelledby="themeLabel">
+      <button type="button" role="radio" aria-checked="true" data-mode="system"><span class="set-prev set-prev-system" aria-hidden="true"><i></i><i></i></span><span>System</span></button>
+      <button type="button" role="radio" aria-checked="false" data-mode="light"><span class="set-prev set-prev-light" aria-hidden="true"><i></i><i></i></span><span>Light</span></button>
+      <button type="button" role="radio" aria-checked="false" data-mode="dark"><span class="set-prev set-prev-dark" aria-hidden="true"><i></i><i></i></span><span>Dark</span></button>
+    </div>
+    <div id="remindGroup" hidden>
+      <p class="set-label">Daily reminder</p>
+      <div class="set-card">
+        <button class="set-row" id="remindToggle" type="button" role="switch" aria-checked="false"><span>Remind me to play<small id="remindText"></small></span><span class="switch" aria-hidden="true"></span></button>
+        <label class="set-row" id="remindTimeRow" hidden><span>Time</span><input type="time" id="remindTime" value="18:00" step="900"></label>
+      </div>
+    </div>
+    <p class="set-label">Games</p>
+    <div class="set-card">
+      <button class="set-row" id="hapticsToggle" type="button" role="switch" aria-checked="true" hidden><span>Vibration<small>A light tap as you play</small></span><span class="switch" aria-hidden="true"></span></button>
+      <button class="set-row" id="timerToggle" type="button" role="switch" aria-checked="true"><span>Show the timer<small>In Cluey</small></span><span class="switch" aria-hidden="true"></span></button>
+    </div>
+    <p class="set-label">Dailies</p>
+    <div class="set-card">
+      <a class="set-row" id="rateRow" href="#" rel="noreferrer" hidden><span>Rate Dailies</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+      <button class="set-row" id="shareApp" type="button"><span>Share Dailies<small id="shareAppNote" aria-live="polite"></small></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <a class="set-row" href="mailto:support@teloone.au?subject=Dailies"><span>Help and feedback</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+      <button class="set-row" id="version" type="button"><span><span id="versionLabel">About</span><small id="versionSub"></small></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
   </div>
 </dialog>
 
@@ -607,6 +718,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   <div class="sheet-head">
     <button class="icon-btn" type="button" id="accountBack" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12H3M10.5 4.5 3 12l7.5 7.5"/></svg></button>
     <h2 id="accountTitle" tabindex="-1" autofocus>Account</h2>
+    <button class="ac-skip" type="button" id="accountSkip">Skip</button>
   </div>
   <div class="sheet-body" id="accountBody"></div>
 </dialog>
@@ -626,10 +738,10 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </div>
 </dialog>
 
-<script src="clock.js?v=4"></script>
+<script src="clock.js?v=5"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=2"></script>
-<script src="account.js?v=2"></script>
+<script src="account.js?v=5"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
@@ -795,8 +907,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   };
   // The menu's row says About, or that an update is waiting, with a dot on its button; the About page has the rest.
   function showLabel() {
-    $('versionLabel').textContent = updateReady ? 'Update available' : 'About';
-    $('version').dataset.state = $('menuBtn').dataset.state = updateReady ? 'available' : '';
+    $('versionSub').textContent = updateReady ? 'Update available' : '';
+    $('version').dataset.state = $('settingsRow').dataset.state = $('menuBtn').dataset.state = updateReady ? 'available' : '';
     if (updateReady) showNote('Available');
   }
   function showNote(text) {
@@ -840,7 +952,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     app.onmessage = e => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
-      if (m.type === 'info'/* ios:cut */ && m.platform === 'ios'/* ios:end */) {
+      if (m.type === 'info'/* ios:cut */ && typeof m.notifications === 'boolean'/* ios:end */) {
         // Notifications switched off in Settings: the reminder is off too.
         if (!m.notifications && store.get('remind')) store.set('remind', false);
         if (m.notifications) remindBlocked = false;
@@ -852,7 +964,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       // A report's email that no mail app took
       if (m.type === 'noMail') openNoMail();
       // Accounts: which ways in this app has, and the answer to Continue with Apple or Google
-      if (m.type === 'info') AccountUI.ways(m.signIn);
+      if (m.type === 'info') { AccountUI.ways(m.signIn); AccountUI.intro(); }
       if (m.type === 'signIn') window.accountToken(m);
       if (m.type === 'notifications') {
         if (m.allowed) store.set('remind', true);
@@ -886,7 +998,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('updateGo').addEventListener('click', () => { showUpdate({ state: 'downloading', progress: 0 }); toApp({ type: 'installUpdate' }); });
     $('updateLater').addEventListener('click', () => { $('updateCard').hidden = true; later.set(updateVersion); });
     $('aboutCheck').addEventListener('click', () => {
-      if (updateReady) { about.close(); $('updateCard').hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (updateReady) { about.close(); if ($('settingsSheet').open) $('settingsSheet').close(); $('updateCard').hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); return; }
       showNote('Checking…');
       toApp({ type: 'checkUpdate' });
     });
@@ -902,7 +1014,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   window.ladderBack = () => {
     if (!$('groupMenu').hidden) { showGroupMenu(false); return true; }
     if (!$('personMenu').hidden) { showPersonMenu(false); return true; }
-    for (const d of [rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, ...AccountUI.sheets, about]) {
+    for (const d of [rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, ...AccountUI.sheets, about, $('settingsSheet')]) {
       if (!d.open) continue;
       if (d === gsheet && groupsBack()) return true;
       if (d === $('accountSheet') && AccountUI.back()) return true;
@@ -912,11 +1024,11 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     return false;
   };
   const openAbout = () => { if (!about.open) about.showModal(); tellBack(); };
-  $('version').addEventListener('click', () => { showMenu(false); openAbout(); });
+  $('version').addEventListener('click', openAbout);
 
   // ---- Account (account.js) ----
   AccountUI.hook({ tellBack, toApp });
-  $('accountRow').addEventListener('click', () => { showMenu(false); AccountUI.open(); });
+  $('accountRow').addEventListener('click', () => AccountUI.open());
   // What was saved came back: the home screen shows it.
   addEventListener('account-restored', render);
 
@@ -945,15 +1057,17 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   about.addEventListener('click', e => { if (e.target === about || e.target.closest('[data-close]')) about.close(); });
   about.addEventListener('close', tellBack);
 
-  // The 6 pm reminder/* ios:cut */, in the iPhone app/* ios:end */: the app plans it (window.ladderRemind).
+  // The daily reminder: the app plans it (window.ladderRemind) at the time picked here.
   // Notifications were refused: only the phone's Settings can turn them back on.
   let remindBlocked = false;
   function showRemind() {
     const on = !!store.get('remind');
-    $('remindToggle').hidden = false;
+    $('remindGroup').hidden = false;
     // Refused: the row leads to the phone's Settings instead
-    $('remindText').textContent = !on && remindBlocked ? 'Turn on notifications' : 'Remind me at 6 pm';
+    $('remindText').textContent = !on && remindBlocked ? 'Notifications are off. Tap to turn them on.' : '';
     $('remindToggle').setAttribute('aria-checked', on);
+    $('remindTimeRow').hidden = !on;
+    $('remindTime').value = store.get('remindAt') || '18:00';
     /* ios:cut */ if (window.ladderRemind) /* ios:end */ window.ladderRemind();
   }
   $('remindToggle').addEventListener('click', () => {
@@ -961,6 +1075,60 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     store.set('remind', false);
     showRemind();
   });
+  $('remindTime').addEventListener('change', e => {
+    if (!/^\d\d:\d\d$/.test(e.target.value)) return;
+    store.set('remindAt', e.target.value);
+    showRemind();
+  });
+
+  // Light, dark, or as the phone is: the pages read it before they draw.
+  function showTheme() {
+    const mode = ['light', 'dark'].includes(store.get('theme')) ? store.get('theme') : 'system';
+    if (mode === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = mode;
+    for (const b of $('themePick').querySelectorAll('button')) b.setAttribute('aria-checked', b.dataset.mode === mode);
+    toApp({ type: 'theme', mode });
+  }
+  $('themePick').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    if (b.getAttribute('aria-checked') === 'true') return;
+    store.set('theme', b.dataset.mode);
+    // A soft fade from one look to the other, where the browser can.
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(showTheme);
+    else showTheme();
+  });
+  showTheme();
+
+  // Games: the light tap as you play (the apps only), and Cluey's timer.
+  const flip = (id, key, on) => $(id).setAttribute('aria-checked', store.get(key) !== false);
+  for (const [id, key] of [['hapticsToggle', 'haptics'], ['timerToggle', 'timer']]) {
+    flip(id, key);
+    $(id).addEventListener('click', () => { store.set(key, store.get(key) === false); flip(id, key); });
+  }
+  /* ios:cut */ if (window.ladderApp) /* ios:end */ $('hapticsToggle').hidden = false;
+
+  // Rate it in the store it came from.
+  $('rateRow').addEventListener('click', e => { if (window.ladderApp /* ios:cut */ && !inApp/* ios:end */) { e.preventDefault(); toApp({ type: 'rate' }); } });
+  /* ios:cut */
+  $('rateRow').href = 'https://play.google.com/store/apps/details?id=com.matisseduffield.ladder';
+  /* ios:end */
+  $('rateRow').hidden = /* ios:cut */ !inApp && !window.ladderApp ? true : /* ios:end */ false;
+  $('shareApp').addEventListener('click', () => {
+    const text = 'Dailies: ten small puzzles, new every day. https://dailies.teloone.au';
+    /* ios:cut */ if (window.ladderApp) { /* ios:end */ return toApp({ type: 'share', title: 'Dailies', text }); /* ios:cut */ }
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    navigator.clipboard.writeText(text).then(() => {
+      $('shareAppNote').textContent = 'Link copied';
+      setTimeout(() => { $('shareAppNote').textContent = ''; }, 1400);
+    }, () => {});
+    /* ios:end */
+  });
+
+  // Settings
+  const settings = $('settingsSheet');
+  $('settingsRow').addEventListener('click', () => { showMenu(false); AccountUI.label(); if (!settings.open) settings.showModal(); tellBack(); });
+  settings.addEventListener('click', e => { if (e.target.closest('[data-close]')) settings.close(); });
+  settings.addEventListener('close', tellBack);
 
   // ---- Groups (groups.js has the scoring and talks to the server; this draws them) ----
   // Reached from More only: Home never draws or fetches anything about groups. It only

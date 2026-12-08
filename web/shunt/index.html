@@ -21,6 +21,7 @@
 <!-- ios:end -->
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared.css?v=6">
+<script src="../theme.js?v=1"></script>
 <style>
 /* The board is a yard with a wall round it, seen from above. Two cells is a car,
    blue; three is a truck, coral, with a cab and a load. The marked one is a yellow
@@ -267,7 +268,7 @@
 <script src="days.js?v=1"></script>
 <script src="practice.js?v=1"></script>
 <script src="lib.js?v=3"></script>
-<script src="../clock.js?v=4"></script>
+<script src="../clock.js?v=5"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
 <!-- ios:end -->
@@ -979,7 +980,7 @@
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   // A save that can't be opened (damaged, or from a build long gone) would leave

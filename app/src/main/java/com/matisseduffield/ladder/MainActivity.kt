@@ -3,6 +3,9 @@ package com.matisseduffield.ladder
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -17,6 +20,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -84,16 +88,29 @@ class MainActivity : ComponentActivity() {
         pageBack.isEnabled = pageWantsBack || web.canGoBack()
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
+    // Light or dark as picked in Settings (the page sends it); System follows the phone.
+    private fun showBars(mode: String) {
+        val night = when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !night
             isAppearanceLightNavigationBars = !night
         }
+    }
+
+    // Asking to send the daily reminder (Android 13 and later ask; before that it's allowed).
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        send(JSONObject().put("type", "notifications").put("allowed", Reminders.allowed(this)))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        showBars("system")
 
         val assets = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -198,6 +215,8 @@ class MainActivity : ComponentActivity() {
         web.resumeTimers()
         maybeCheckClock()
         updates.onResume()
+        // Back from Settings: tell the page whether notifications are allowed now.
+        web.evaluateJavascript("window.ladderAsk && ladderAsk()", null)
     }
 
     override fun onPause() {
@@ -263,7 +282,9 @@ class MainActivity : ComponentActivity() {
                 send(
                     JSONObject().put("type", "info").put("version", BuildConfig.VERSION_NAME).put("updates", BuildConfig.SELF_UPDATER)
                         // The ways into an account this app can do itself (email is always there).
-                        .put("signIn", org.json.JSONArray(if (GoogleSignIn.available) listOf("google") else emptyList<String>())),
+                        .put("signIn", org.json.JSONArray(if (GoogleSignIn.available) listOf("google") else emptyList<String>()))
+                        // Whether notifications are allowed is for the daily reminder.
+                        .put("notifications", Reminders.allowed(this)),
                 )
                 updates.onPageReady()
             }
@@ -291,6 +312,18 @@ class MainActivity : ComponentActivity() {
             } else {
                 send(JSONObject().put("type", "signIn").put("provider", msg.optString("provider")).put("error", "unavailable"))
             }
+            "askNotifications" -> if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                send(JSONObject().put("type", "notifications").put("allowed", Reminders.allowed(this)))
+            }
+            "notify" -> Reminders.replace(this, msg.optJSONArray("items") ?: org.json.JSONArray())
+            "openSettings" -> runCatching {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            "theme" -> showBars(msg.optString("mode"))
             "checkUpdate" -> updates.checkNow()
             "installUpdate" -> updates.installPending()
         }

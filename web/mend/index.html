@@ -21,6 +21,7 @@
 <!-- ios:end -->
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared.css?v=6">
+<script src="../theme.js?v=1"></script>
 <style>
 /* Hunch's colours: green is in place, yellow is wanted elsewhere, grey is neither.
    A tile that's been picked up goes dark, and tiles the answer put there after a
@@ -209,7 +210,7 @@
 <!-- ios:end -->
 <script src="days.js?v=2"></script>
 <script src="lib.js?v=3"></script>
-<script src="../clock.js?v=4"></script>
+<script src="../clock.js?v=5"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
 <!-- ios:end -->
@@ -816,7 +817,7 @@
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   // Back on a new day: open on today's puzzle, not yesterday's practice.

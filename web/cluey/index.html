@@ -21,6 +21,7 @@
 <!-- ios:end -->
 <link rel="preload" href="../fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shared.css?v=6">
+<script src="../theme.js?v=1"></script>
 <style>
 /* A printed crossword: paper squares joined by thin rules, with solid blocks.
    Yellow is the square you're on and blue its word. Green is right, red is
@@ -256,7 +257,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
 <!-- ios:end -->
 <script src="puzzles.js?v=2"></script>
 <script src="lib.js?v=4"></script>
-<script src="../clock.js?v=4"></script>
+<script src="../clock.js?v=5"></script>
 <!-- ios:cut -->
 <script src="../pwa.js"></script>
 <!-- ios:end -->
@@ -334,6 +335,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     mark = at;
     $('time').textContent = L.clock(play.ms);
   }
+  if (localStorage.getItem('hub.timer') === 'false') $('time').style.visibility = 'hidden';
 
   // ---- drawing ----
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -870,7 +872,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   // Days gone by only need what the stats read, and the marks a finished grid

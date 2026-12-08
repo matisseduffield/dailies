@@ -189,6 +189,8 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             Notices.ask { [weak self] allowed in self?.send(["type": "notifications", "allowed": allowed]) }
         case "notify":
             Notices.replace(msg["items"] as? [[String: Any]] ?? [])
+        case "rate":
+            if let review = URL(string: "https://apps.apple.com/app/id6833403020?action=write-review") { UIApplication.shared.open(review) }
         case "openSettings":
             if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
         case "signIn":
@@ -198,6 +200,10 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
                 self?.send(answer)
                 self?.signingIn = nil
             }
+        case "theme":
+            // Light or dark as picked in Settings; the bars and the page follow it.
+            let mode = msg["mode"] as? String
+            view.window?.overrideUserInterfaceStyle = mode == "light" ? .light : mode == "dark" ? .dark : .unspecified
         case "copy":
             if let text = msg["text"] as? String, !text.isEmpty, text.count <= 200 { UIPasteboard.general.string = text }
         default:

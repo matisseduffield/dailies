@@ -174,7 +174,7 @@
   // The ways in besides email: the ones this app can do itself (its info says).
   let ways = [];
   // Where we are: out (the ways in), email, code, in (signed in)
-  const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0 };
+  const st = { view: 'out', email: '', code: '', bad: '', busy: false, sentAt: 0, intro: false };
   let hooks = { tellBack() {}, toApp() {} };
 
   function ago(t) {
@@ -194,16 +194,13 @@
     $('accountTitle').textContent = v === 'in' ? 'Account' : 'Sign in';
     // Signing in: the page speaks for itself, so the bar keeps only Back.
     sheet.classList.toggle('ac-bare', v !== 'in');
+    sheet.classList.toggle('ac-intro', !!st.intro && v === 'out');
     clearInterval(tick);
     const bad = el('p', 'bad', st.bad);
     bad.setAttribute('role', 'alert');
     if (v === 'out') {
-      const hero = el('div', 'ac-hero'), fan = el('div', 'ac-fan');
-      const games = [...document.querySelectorAll('#games .game svg')].slice(0, 5);
-      if (games.length < 5) games.splice(0, games.length, document.querySelector('.brand svg'));
-      fan.dataset.n = games.length;
-      for (const g of games) { const c = g.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); fan.append(c); }
-      hero.append(fan, el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
+      const head = el('div', 'ac-head');
+      head.append(el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
       // One main way in: the first this phone offers itself, else email.
       // The others sit under it as round icons.
       const all = [...ways, 'email'], main = all[0];
@@ -215,12 +212,14 @@
       big.append(svg(ICON[main]), el('span', '', NAME[main]));
       pin.append(big);
       if (all.length > 1) {
-        const row = el('div', 'ac-rounds');
+        // The others: smaller pills side by side (one wide pill if only email is left).
+        const SHORT = { apple: 'Apple', google: 'Google', email: all.length > 2 ? 'Email' : 'Continue with email' };
+        const row = el('div', 'ac-more');
         for (const w of all.slice(1)) {
-          const b = el('button', 'ac-round ac-' + w);
+          const b = el('button', 'ac-small ac-' + w);
           b.type = 'button'; b.dataset.act = w; b.disabled = st.busy;
           b.setAttribute('aria-label', NAME[w]);
-          b.append(svg(ICON[w]));
+          b.append(svg(ICON[w]), el('span', '', SHORT[w]));
           row.append(b);
         }
         pin.append(row);
@@ -228,36 +227,32 @@
       const fine = el('p', 'ac-fine');
       fine.innerHTML = '<a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms</a> · <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy</a>';
       pin.append(fine);
-      body.replaceChildren(hero, pin);
+      body.replaceChildren(orbit(), head, pin);
     } else if (v === 'email') {
       const form = el('form', 'ac-step');
       form.noValidate = true;
       form.dataset.act = 'send';
-      const top = el('div', 'ac-top'), ic = el('span', 'ac-topic');
-      ic.append(svg(ICON.email));
-      top.append(ic, el('p', 'ac-h1', 'Your email'), el('p', 'ac-sub', 'We’ll send you a code.'));
+      const top = el('div', 'ac-head');
+      top.append(mini(), el('p', 'ac-h1', 'What’s your email?'));
       const box = el('label', 'ac-field'), input = el('input');
-      Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
+      Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'name@email.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
       input.setAttribute('aria-label', 'Your email');
-      box.append(input);
-      const go = el('button', 'ac-btn ac-go', 'Send code');
+      box.append(svg(ICON.email), input);
+      const go = el('button', 'ac-btn ac-go', 'Continue');
       go.type = 'submit';
       go.disabled = st.busy;
-      const pin = el('div', 'ac-pin');
-      pin.append(go);
-      form.append(top, box, bad, pin);
+      form.append(top, box, bad, go);
       body.replaceChildren(form);
     } else if (v === 'code') {
-      const top = el('div', 'ac-top'), ic = el('span', 'ac-topic');
-      ic.append(svg(ICON.email));
+      const top = el('div', 'ac-head');
       const sent = el('p', 'ac-sub');
       const change = el('button', 'ac-link', 'Change');
       change.type = 'button';
       change.dataset.act = 'other';
-      sent.append('Sent to ', el('b', '', st.email), ' · ', change);
-      top.append(ic, el('p', 'ac-h1', 'Enter the code'), sent);
+      sent.append('Sent to ', el('b', '', st.email), ' ', change);
+      top.append(mini(), el('p', 'ac-h1', 'Enter the code'), sent);
       const wrap = el('label', 'ac-code'), input = el('input'), tiles = el('span', 'ac-digits');
       Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
       input.setAttribute('pattern', '[0-9]*');
@@ -265,15 +260,16 @@
       for (let i = 0; i < A.CODE_LEN; i++) tiles.append(el('i', i === Math.min(st.code.length, A.CODE_LEN - 1) ? 'at' : '', st.code[i] || ''));
       tiles.setAttribute('aria-hidden', 'true');
       wrap.append(tiles, input);
-      const pin = el('div', 'ac-pin'), again = el('p', 'ac-again');
-      pin.append(again);
-      body.replaceChildren(top, wrap, bad, pin);
+      const again = el('p', 'ac-again');
+      body.replaceChildren(top, wrap, bad, again);
       resend();
       tick = setInterval(resend, 1000);
     } else {
       const m = A.me() || {};
       const who = el('div', 'ac-who');
-      who.append(el('span', 'ac-avatar', (m.email || '?').slice(0, 1)), el('p', 'ac-mailname', m.email || 'Signed in'));
+      const badge = el('span', 'ac-avatar');
+      badge.append(svg(ICON.cloud));
+      who.append(badge, el('p', 'ac-mailname', m.email || 'Signed in'));
       const via = el('p', 'ac-via', `Signed in with ${VIA[m.via] || 'email'}`);
       who.append(via);
       const keep = el('div', 'ac-kept');
@@ -301,13 +297,51 @@
     const p = $('accountBody').querySelector('.ac-again');
     if (!p || st.view !== 'code') return clearInterval(tick);
     const left = WAIT - Math.floor((Date.now() - st.sentAt) / 1000);
-    if (left > 0) { p.replaceChildren('Send again in ', el('b', '', `0:${String(left).padStart(2, '0')}`)); return; }
+    if (left > 0) { p.replaceChildren(`Resend code in 0:${String(left).padStart(2, '0')}`); return; }
     clearInterval(tick);
-    const b = el('button', 'ac-link', 'Send again');
+    const b = el('button', 'ac-link', 'Resend code');
     b.type = 'button';
     b.dataset.act = 'again';
     b.disabled = st.busy;
     p.replaceChildren(b);
+  }
+
+  // The Orbit: the Dailies mark glowing in the middle, the day's games circling it.
+  function plain(node) { const c = node.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); c.removeAttribute('id'); return c; }
+  function orbit() {
+    const wrap = el('div', 'ac-orbit'), spin = el('div', 'ac-spin'), core = el('div', 'ac-core');
+    wrap.setAttribute('aria-hidden', 'true');
+    const games = [...document.querySelectorAll('#games .game svg')].slice(0, 6);
+    games.forEach((g, i) => {
+      const a = i / games.length * 2 * Math.PI, s = el('span');
+      s.style.transform = `translate(${Math.round(Math.cos(a) * 110)}px, ${Math.round(Math.sin(a) * 110)}px)`;
+      s.append(plain(g));
+      spin.append(s);
+    });
+    core.append(plain(document.querySelector('.brand svg')));
+    wrap.append(el('div', 'ac-glow'), el('div', 'ac-ring ac-r1'), el('div', 'ac-ring ac-r2'), spin, core);
+    const hero = el('div', 'ac-hero');
+    hero.append(wrap);
+    return hero;
+  }
+  function mini() {
+    const m = el('div', 'ac-mini'), core = el('div', 'ac-core'), badge = el('span', 'ac-badge');
+    m.setAttribute('aria-hidden', 'true');
+    core.append(plain(document.querySelector('.brand svg')));
+    badge.append(svg(ICON.email));
+    m.append(el('div', 'ac-ring'), core, badge);
+    return m;
+  }
+  // Signed in: straight on, with a short note at the top.
+  function done() {
+    busy(false);
+    if (st.intro) sheet.close(); else go('in');
+    const t = el('div', 'ac-toast');
+    t.setAttribute('role', 'status');
+    t.append(svg(ICON.tick), el('span', '', 'Signed in'));
+    (sheet.open ? sheet : document.body).append(t);
+    requestAnimationFrame(() => t.classList.add('on'));
+    setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 300); }, 2000);
   }
 
   function go(view) {
@@ -320,6 +354,15 @@
   function say(why) { st.bad = BAD[why] != null ? BAD[why] : BAD.net; const p = $('accountBody').querySelector('.bad'); if (p) p.textContent = st.bad; }
   function busy(on) { st.busy = on; $('accountBody').querySelectorAll('button').forEach(b => { if (b.dataset.act !== 'other') b.disabled = on; }); }
 
+  // First run: once, the sign-in page with Skip. Not over anything else open.
+  const INTRO = 'account.intro';
+  function intro() {
+    if (A.signedIn() || sheet.open) return;
+    try { if (localStorage.getItem(INTRO)) return; localStorage.setItem(INTRO, '1'); } catch { return; }
+    if (document.querySelector('dialog[open]')) return;
+    st.intro = true;
+    open();
+  }
   function open() {
     st.view = A.signedIn() ? 'in' : 'out';
     st.bad = '';
@@ -336,7 +379,8 @@
     return true;
   }
   $('accountBack').addEventListener('click', () => { if (!back()) sheet.close(); });
-  sheet.addEventListener('close', () => { clearInterval(tick); label(); hooks.tellBack(); });
+  sheet.addEventListener('close', () => { clearInterval(tick); st.intro = false; sheet.classList.remove('ac-intro'); label(); hooks.tellBack(); });
+  $('accountSkip').addEventListener('click', () => sheet.close());
 
   async function sendCode() {
     const email = A.cleanEmail(($('acEmail') || {}).value || st.email);
@@ -361,8 +405,7 @@
       return say(r.why);
     }
     await A.arrive(r.data);
-    busy(false);
-    go('in');
+    done();
   }
   // Apple and Google: the app signs in itself and hands back the provider's
   // token (accountToken below), which the server checks.
@@ -381,8 +424,7 @@
     const r = await A.withToken(msg.provider, msg.idToken, msg.nonce ? { nonce: msg.nonce } : {});
     if (!r.ok) { busy(false); return say(r.why); }
     await A.arrive(r.data);
-    busy(false);
-    go('in');
+    done();
   };
 
   $('accountBody').addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.act === 'send' && !st.busy) sendCode(); });
@@ -418,7 +460,22 @@
   });
 
   // The menu's row: Sign in, or Account once signed in.
-  function label() { const l = $('accountLabel'); if (l) l.textContent = A.signedIn() ? 'Account' : 'Sign in'; }
+  // Settings' account row: who is signed in, or the way to sign in.
+  const CLOUD_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5Z"/><path d="M12 16v-5M9.8 13.2 12 11l2.2 2.2"/></svg>';
+  function label() {
+    const l = $('accountLabel'), sub = $('accountSub'), av = $('accountAvatar');
+    if (!l) return;
+    const m = A.me();
+    if (m && m.token) {
+      l.textContent = m.email || 'Account';
+      if (sub) sub.textContent = `Signed in with ${VIA[m.via] || 'email'}`;
+      if (av) av.replaceChildren(svg(ICON.cloud));
+    } else {
+      l.textContent = 'Sign in';
+      if (sub) sub.textContent = 'Save your streaks on every phone';
+      if (av) av.replaceChildren(svg(CLOUD_UP));
+    }
+  }
   label();
 
   // Saves by itself: when the app goes to the background, and coming back.
@@ -426,7 +483,7 @@
   if (A.signedIn()) A.pull();
 
   window.AccountUI = {
-    open, back, label, draw, st,
+    open, intro, back, label, draw, st,
     ways(list) { ways = Array.isArray(list) ? list.filter(w => w === 'apple' || w === 'google') : []; if (sheet.open && st.view === 'out') draw(); },
     hook(h) { hooks = { ...hooks, ...h }; },
     sheets: [del, sheet],
