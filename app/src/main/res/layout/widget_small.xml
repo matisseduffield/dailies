@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The small home screen widget: how many of today's games are done, the days in a row, and the games. -->
+<!-- The small home screen widget: the games four to a row, today's count and the streak. Made by scripts/widget-layouts.py. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -7,34 +7,12 @@
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
     android:padding="14dp">
-    <TextView
-        android:id="@+id/count"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="sans-serif-medium"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="4 of 10"
-        android:textColor="@color/widget_accent"
-        android:textSize="23sp" />
-    <TextView
-        android:id="@+id/sub"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="1"
-        android:text="5 days in a row"
-        android:textColor="@color/widget_muted"
-        android:textSize="13sp" />
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="-2dp"
-        android:layout_marginEnd="-2dp"
+        android:layout_marginStart="-3dp"
+        android:layout_marginEnd="-3dp"
+        android:gravity="center_horizontal"
         android:orientation="vertical">
         <LinearLayout
             android:id="@+id/row0"
@@ -47,7 +25,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon0"
                     android:layout_width="match_parent"
@@ -58,8 +36,8 @@
                     android:src="@drawable/widget_slugle" />
                 <ImageView
                     android:id="@+id/badge0"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -73,7 +51,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon1"
                     android:layout_width="match_parent"
@@ -84,8 +62,8 @@
                     android:src="@drawable/widget_hunch" />
                 <ImageView
                     android:id="@+id/badge1"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -99,7 +77,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon2"
                     android:layout_width="match_parent"
@@ -110,8 +88,8 @@
                     android:src="@drawable/widget_sorted" />
                 <ImageView
                     android:id="@+id/badge2"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -125,7 +103,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon3"
                     android:layout_width="match_parent"
@@ -136,61 +114,8 @@
                     android:src="@drawable/widget_reach" />
                 <ImageView
                     android:id="@+id/badge3"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginEnd="-2dp"
-                    android:layout_marginBottom="-2dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_done"
-                    android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
-                android:id="@+id/cell4"
-                android:clipToPadding="false"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:padding="2.5dp">
-                <ImageView
-                    android:id="@+id/icon4"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:adjustViewBounds="true"
-                    android:scaleType="fitCenter"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_cluey" />
-                <ImageView
-                    android:id="@+id/badge4"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginEnd="-2dp"
-                    android:layout_marginBottom="-2dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_done"
-                    android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
-                android:id="@+id/cell5"
-                android:clipToPadding="false"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:padding="2.5dp"
-                android:visibility="gone">
-                <ImageView
-                    android:id="@+id/icon5"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:adjustViewBounds="true"
-                    android:scaleType="fitCenter"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/widget_slugle" />
-                <ImageView
-                    android:id="@+id/badge5"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -205,14 +130,40 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
             <FrameLayout
-                android:id="@+id/cell6"
+                android:id="@+id/cell4"
                 android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
-                    android:id="@+id/icon6"
+                    android:id="@+id/icon4"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_cluey" />
+                <ImageView
+                    android:id="@+id/badge4"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_marginEnd="-2dp"
+                    android:layout_marginBottom="-2dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_done"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout
+                android:id="@+id/cell5"
+                android:clipToPadding="false"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:padding="3dp">
+                <ImageView
+                    android:id="@+id/icon5"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:adjustViewBounds="true"
@@ -220,9 +171,35 @@
                     android:importantForAccessibility="no"
                     android:src="@drawable/widget_mend" />
                 <ImageView
+                    android:id="@+id/badge5"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_marginEnd="-2dp"
+                    android:layout_marginBottom="-2dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_done"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <FrameLayout
+                android:id="@+id/cell6"
+                android:clipToPadding="false"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:padding="3dp">
+                <ImageView
+                    android:id="@+id/icon6"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_dated" />
+                <ImageView
                     android:id="@+id/badge6"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -236,7 +213,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon7"
                     android:layout_width="match_parent"
@@ -244,11 +221,11 @@
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/widget_dated" />
+                    android:src="@drawable/widget_overland" />
                 <ImageView
                     android:id="@+id/badge7"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -256,13 +233,19 @@
                     android:src="@drawable/widget_done"
                     android:visibility="gone" />
             </FrameLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/row2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
             <FrameLayout
                 android:id="@+id/cell8"
                 android:clipToPadding="false"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon8"
                     android:layout_width="match_parent"
@@ -270,11 +253,11 @@
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/widget_overland" />
+                    android:src="@drawable/widget_splice" />
                 <ImageView
                     android:id="@+id/badge8"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -288,7 +271,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp">
                 <ImageView
                     android:id="@+id/icon9"
                     android:layout_width="match_parent"
@@ -296,11 +279,11 @@
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/widget_splice" />
+                    android:src="@drawable/widget_shunt" />
                 <ImageView
                     android:id="@+id/badge9"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -314,7 +297,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp">
+                android:padding="3dp"
+                android:visibility="invisible">
                 <ImageView
                     android:id="@+id/icon10"
                     android:layout_width="match_parent"
@@ -322,11 +306,11 @@
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/widget_shunt" />
+                    android:src="@drawable/widget_slugle" />
                 <ImageView
                     android:id="@+id/badge10"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -340,8 +324,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:padding="2.5dp"
-                android:visibility="gone">
+                android:padding="3dp"
+                android:visibility="invisible">
                 <ImageView
                     android:id="@+id/icon11"
                     android:layout_width="match_parent"
@@ -352,8 +336,8 @@
                     android:src="@drawable/widget_slugle" />
                 <ImageView
                     android:id="@+id/badge11"
-                    android:layout_width="11dp"
-                    android:layout_height="11dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="bottom|end"
                     android:layout_marginEnd="-2dp"
                     android:layout_marginBottom="-2dp"
@@ -362,5 +346,54 @@
                     android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
+    </LinearLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/countDone"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="4"
+            android:textColor="@color/widget_accent"
+            android:textSize="21sp" />
+        <TextView
+            android:id="@+id/countOf"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text=" of 10"
+            android:textColor="@color/widget_muted"
+            android:textSize="21sp" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+        <ImageView
+            android:id="@+id/flame"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_flame" />
+        <TextView
+            android:id="@+id/streak"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="5"
+            android:textColor="@color/widget_fire"
+            android:textSize="21sp" />
     </LinearLayout>
 </LinearLayout>

@@ -5,4 +5,5 @@
     <color name="widget_accent">#85A2FF</color>
     <color name="widget_pos">#5FC890</color>
     <color name="widget_neg">#F08476</color>
+    <color name="widget_fire">#FF7A35</color>
 </resources>

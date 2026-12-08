@@ -13,8 +13,6 @@ import android.widget.RemoteViews
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * The home screen widgets: today's games, which are done, and the days in a row.
@@ -26,7 +24,6 @@ import java.util.Locale
 object Widgets {
     private const val PREFS = "widget"
     private const val KEY = "state"
-    private const val SLOTS = 6
     const val REFRESH = "com.matisseduffield.ladder.WIDGET_REFRESH"
     const val GAME = "game"
     private val ID = Regex("^[a-z]+$")
@@ -76,31 +73,26 @@ object Widgets {
         val done = games.count { it.state != "open" }
 
         val views = RemoteViews(context.packageName, if (wide) R.layout.widget_wide else R.layout.widget_small)
-        val count = when {
-            games.isEmpty() -> "Dailies"
-            done == games.size -> "All done"
-            else -> "$done of ${games.size}"
-        }
-        views.setTextViewText(R.id.count, count)
-        val runText = if (run >= 2) "$run days in a row" else ""
-        val dayName = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-        if (wide) {
-            views.setTextViewText(R.id.date, "$dayName ${today.dayOfMonth}")
-            views.setViewVisibility(R.id.played, if (games.isNotEmpty() && done < games.size) View.VISIBLE else View.GONE)
-            views.setTextViewText(R.id.sub, runText)
-        } else {
-            views.setTextViewText(R.id.sub, runText.ifEmpty { dayName })
-        }
+        // Along the bottom: how many are done ("4 of 10", "All done"), and the streak with its flame.
+        val all = games.isNotEmpty() && done == games.size
+        views.setTextViewText(R.id.countDone, if (all) "All done" else "$done")
+        views.setTextViewText(R.id.countOf, " of ${games.size}")
+        views.setViewVisibility(R.id.countOf, if (all) View.GONE else View.VISIBLE)
+        if (wide) views.setViewVisibility(R.id.played, if (all) View.GONE else View.VISIBLE)
+        views.setTextViewText(R.id.streak, if (wide) "$run day streak" else "$run")
+        views.setViewVisibility(R.id.flame, if (run > 0) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.streak, if (run > 0) View.VISIBLE else View.GONE)
         views.setContentDescription(
             android.R.id.background,
-            listOf(count, runText).filter { it.isNotEmpty() }.joinToString(", "),
+            listOfNotNull(if (all) "All done" else "$done of ${games.size} played", if (run > 0) "$run day streak" else null).joinToString(", "),
         )
 
-        // Two rows, the first one longer when the number of games is odd.
-        val perRow = (games.size + 1) / 2
-        for (slot in 0 until SLOTS * 2) {
-            val row = slot / SLOTS
-            val col = slot % SLOTS
+        // Small: four to a row. Wide: two rows, the first one longer when the number of games is odd.
+        val slots = if (wide) 6 else 4
+        val perRow = if (wide) (games.size + 1) / 2 else 4
+        for (slot in 0 until 12) {
+            val row = slot / slots
+            val col = slot % slots
             val index = row * perRow + col
             val game = games.getOrNull(index)?.takeIf { col < perRow }
             val icon = game?.let { context.resources.getIdentifier("widget_${it.id}", "drawable", context.packageName) } ?: 0
