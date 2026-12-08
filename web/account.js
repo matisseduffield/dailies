@@ -203,18 +203,30 @@
       if (games.length < 5) games.splice(0, games.length, document.querySelector('.brand svg'));
       fan.dataset.n = games.length;
       for (const g of games) { const c = g.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); fan.append(c); }
-      const chip = el('span', 'ac-chip');
-      chip.append(svg(ICON.cloud), 'Your streaks, saved');
-      fan.append(chip);
-      hero.append(fan, el('p', 'ac-h1', 'Keep your streaks on every phone'), el('p', 'ac-sub', 'Sign in once and your streaks, stats and groups follow you. Dailies works just the same without it.'));
-      const way = (id, cls, icon, text) => { const b = el('button', 'ac-btn ' + cls); b.type = 'button'; b.dataset.act = id; b.disabled = st.busy; b.append(svg(icon), el('span', '', text)); return b; };
+      hero.append(fan, el('p', 'ac-h1', 'Save your streaks'), el('p', 'ac-sub', 'On every phone. Optional.'));
+      // One main way in: the first this phone offers itself, else email.
+      // The others sit under it as round icons.
+      const all = [...ways, 'email'], main = all[0];
+      const NAME = { apple: 'Continue with Apple', google: 'Continue with Google', email: 'Continue with email' };
       const pin = el('div', 'ac-pin');
       pin.append(bad);
-      if (ways.includes('apple')) pin.append(way('apple', 'ac-apple', ICON.apple, 'Continue with Apple'));
-      if (ways.includes('google')) pin.append(way('google', 'ac-google', ICON.google, 'Continue with Google'));
-      pin.append(way('email', 'ac-email', ICON.email, 'Continue with email'));
+      const big = el('button', 'ac-btn ac-' + main);
+      big.type = 'button'; big.dataset.act = main; big.disabled = st.busy;
+      big.append(svg(ICON[main]), el('span', '', NAME[main]));
+      pin.append(big);
+      if (all.length > 1) {
+        const row = el('div', 'ac-rounds');
+        for (const w of all.slice(1)) {
+          const b = el('button', 'ac-round ac-' + w);
+          b.type = 'button'; b.dataset.act = w; b.disabled = st.busy;
+          b.setAttribute('aria-label', NAME[w]);
+          b.append(svg(ICON[w]));
+          row.append(b);
+        }
+        pin.append(row);
+      }
       const fine = el('p', 'ac-fine');
-      fine.innerHTML = 'By continuing you agree to the <a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms</a> and <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy policy</a>.';
+      fine.innerHTML = '<a href="https://teloone.au/apps/dailies/terms/" rel="noreferrer">Terms</a> · <a href="https://teloone.au/apps/dailies/privacy/" rel="noreferrer">Privacy</a>';
       pin.append(fine);
       body.replaceChildren(hero, pin);
     } else if (v === 'email') {
@@ -223,12 +235,13 @@
       form.dataset.act = 'send';
       const top = el('div', 'ac-top'), ic = el('span', 'ac-topic');
       ic.append(svg(ICON.email));
-      top.append(ic, el('p', 'ac-h1', 'What’s your email?'), el('p', 'ac-sub', 'We’ll send you a 6-digit code. No password to remember.'));
+      top.append(ic, el('p', 'ac-h1', 'Your email'), el('p', 'ac-sub', 'We’ll send you a code.'));
       const box = el('label', 'ac-field'), input = el('input');
       Object.assign(input, { type: 'email', id: 'acEmail', placeholder: 'you@example.com', value: st.email, autocomplete: 'email', inputMode: 'email', enterKeyHint: 'send', spellcheck: false, maxLength: 254 });
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('autocorrect', 'off');
-      box.append(el('span', '', 'Email'), input);
+      input.setAttribute('aria-label', 'Your email');
+      box.append(input);
       const go = el('button', 'ac-btn ac-go', 'Send code');
       go.type = 'submit';
       go.disabled = st.busy;
@@ -243,8 +256,8 @@
       const change = el('button', 'ac-link', 'Change');
       change.type = 'button';
       change.dataset.act = 'other';
-      sent.append('Enter the code we sent to', el('br'), el('b', '', st.email), ' · ', change);
-      top.append(ic, el('p', 'ac-h1', 'Check your email'), sent);
+      sent.append('Sent to ', el('b', '', st.email), ' · ', change);
+      top.append(ic, el('p', 'ac-h1', 'Enter the code'), sent);
       const wrap = el('label', 'ac-code'), input = el('input'), tiles = el('span', 'ac-digits');
       Object.assign(input, { id: 'acCode', value: st.code, autocomplete: 'one-time-code', inputMode: 'numeric', enterKeyHint: 'go', maxLength: A.CODE_LEN });
       input.setAttribute('pattern', '[0-9]*');
@@ -288,13 +301,13 @@
     const p = $('accountBody').querySelector('.ac-again');
     if (!p || st.view !== 'code') return clearInterval(tick);
     const left = WAIT - Math.floor((Date.now() - st.sentAt) / 1000);
-    if (left > 0) { p.replaceChildren('Didn’t get it? Send again in ', el('b', '', `0:${String(left).padStart(2, '0')}`)); return; }
+    if (left > 0) { p.replaceChildren('Send again in ', el('b', '', `0:${String(left).padStart(2, '0')}`)); return; }
     clearInterval(tick);
     const b = el('button', 'ac-link', 'Send again');
     b.type = 'button';
     b.dataset.act = 'again';
     b.disabled = st.busy;
-    p.replaceChildren('Didn’t get it? ', b);
+    p.replaceChildren(b);
   }
 
   function go(view) {
