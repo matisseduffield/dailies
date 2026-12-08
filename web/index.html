@@ -998,7 +998,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('updateGo').addEventListener('click', () => { showUpdate({ state: 'downloading', progress: 0 }); toApp({ type: 'installUpdate' }); });
     $('updateLater').addEventListener('click', () => { $('updateCard').hidden = true; later.set(updateVersion); });
     $('aboutCheck').addEventListener('click', () => {
-      if (updateReady) { about.close(); $('updateCard').hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (updateReady) { about.close(); if ($('settingsSheet').open) $('settingsSheet').close(); $('updateCard').hidden = false; scrollTo({ top: 0, behavior: 'smooth' }); return; }
       showNote('Checking…');
       toApp({ type: 'checkUpdate' });
     });

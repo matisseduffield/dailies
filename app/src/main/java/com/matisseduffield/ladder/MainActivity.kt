@@ -215,6 +215,8 @@ class MainActivity : ComponentActivity() {
         web.resumeTimers()
         maybeCheckClock()
         updates.onResume()
+        // Back from Settings: tell the page whether notifications are allowed now.
+        web.evaluateJavascript("window.ladderAsk && ladderAsk()", null)
     }
 
     override fun onPause() {
