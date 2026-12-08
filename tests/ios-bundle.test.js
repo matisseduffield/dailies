@@ -106,7 +106,7 @@ test('the copy is constant where the sources ask where they are', () => {
 test('the pages and the app say the same things to each other', () => {
   const out = made();
   const shell = read(ROOT, 'ios/Shell/Shell.swift'), app = read(ROOT, 'ios/App/App.swift');
-  const sent = new Set(PAGES.flatMap(p => [...read(out, p).matchAll(/toApp\(\{ type: (?:remindBlocked \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(m => m.slice(1).filter(Boolean))));
+  const sent = new Set([...PAGES, 'account.js'].flatMap(p => [...read(out, p).matchAll(/toApp\(\{ type: (?:remindBlocked \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(m => m.slice(1).filter(Boolean))));
   // What App.swift's own script sends for the page.
   for (const m of app.matchAll(/postMessage\(JSON\.stringify\(\{ type: '(\w+)'/g)) sent.add(m[1]);
   const handled = new Set([...shell.matchAll(/^\s+case "(\w+)":/gm)].map(m => m[1]));
@@ -114,10 +114,11 @@ test('the pages and the app say the same things to each other', () => {
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
-  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy'].sort());
+  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn'].sort());
   // What the shell tells a page, the copy listens for.
-  const told = new Set([...shell.matchAll(/"type": "(\w+)"/g)].map(m => m[1]));
-  assert.deepEqual([...told].sort(), ['info', 'noMail', 'notifications']);
+  // SignIn.swift answers Continue with Apple or Google, through the shell.
+  const told = new Set([...(shell + read(ROOT, 'ios/Shell/SignIn.swift')).matchAll(/"type": "(\w+)"/g)].map(m => m[1]));
+  assert.deepEqual([...told].sort(), ['info', 'noMail', 'notifications', 'signIn']);
   for (const type of told) assert.ok(read(out, 'index.html').includes(`m.type === '${type}'`), type);
   for (const gone of ['updates', 'platform', 'androidplatform', 'appassets', 'openURLContexts', 'isAppPath', 'onMessage', 'webmanifest', 'wasm', 'UniformTypeIdentifiers']) {
     assert.ok(!shell.includes(gone) && !app.includes(gone), gone);
@@ -142,7 +143,7 @@ test('About has the same card and rows in every edition, and the update row only
     // Every row has the chevron; none has a value at its far end.
     assert.equal((page.match(/class="about-row"[^\n]*<path d="M9 5l7 7-7 7"\/><\/svg><\/(a|button)>/g) || []).length, rows(page).length);
     // Back leaves it, in the apps as in the browser: it is among the pages Back closes, top one first.
-    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
+    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, \.\.\.AccountUI\.sheets, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
   }
   assert.match(web, /<small id="aboutNote" aria-live="polite"><\/small>/);
 });

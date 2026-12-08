@@ -9,6 +9,7 @@
 //   GET  /g/CODE               a group's invite link: on to the home page, which offers to join
 //   GET  /.well-known/...      so the apps open invite links themselves
 //   *    /api/...              Groups (docs/groups-api.md), with a D1 database bound as DB
+//   *    /api/account/...      optional accounts (docs/accounts.md), in the same database
 //   scheduled                  the daily Cron Trigger: Groups' housekeeping
 //
 // The games are static pages that run entirely in the browser, so this mostly
@@ -103,6 +104,8 @@ export default {
   async scheduled(event, env) {
     if (!env || !env.DB) return;
     await housekeeping(env.DB, Date.now());
+    // Accounts' tables come with their own migration; until it has run there is nothing to tidy.
+    try { await accountHousekeeping(env.DB, Date.now()); } catch {}
   },
 };
 
@@ -295,9 +298,9 @@ async function limit(db, kind, who, windowMs, max, now) {
 }
 
 // The body, at most MAX_BODY bytes, as an object ({} when there is none).
-async function readBody(request) {
+async function readBody(request, max = MAX_BODY) {
   const said = Number(request.headers.get('Content-Length'));
-  if (said > MAX_BODY) refuse(413, 'Too long', 'too-long');
+  if (said > max) refuse(413, 'Too long', 'too-long');
   if (!request.body) return {};
   const reader = request.body.getReader(), parts = [];
   let size = 0;
@@ -305,7 +308,7 @@ async function readBody(request) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) { try { await reader.cancel(); } catch {} refuse(413, 'Too long', 'too-long'); }
+    if (size > max) { try { await reader.cancel(); } catch {} refuse(413, 'Too long', 'too-long'); }
     parts.push(value);
   }
   if (!size) return {};
@@ -327,8 +330,9 @@ async function groupsApi(request, env, url) {
   }
   try {
     if (!env || !env.DB) refuse(503, 'Try again', 'try-again');
-    const body = await readBody(request);
-    const [status, data, extra] = await api(request, env, url, body, Date.now());
+    const account = url.pathname === '/api/account' || url.pathname.startsWith('/api/account/');
+    const body = await readBody(request, account ? SAVE_MAX + 1024 : MAX_BODY);
+    const [status, data, extra] = await (account ? accountApi : api)(request, env, url, body, Date.now());
     return reply(status, data, extra);
   } catch (e) {
     if (e instanceof Refusal) return reply(e.status, { error: e.message, code: e.code });
@@ -611,3 +615,255 @@ async function housekeeping(db, now) {
     db.prepare('DELETE FROM reports WHERE at < ?').bind(now - REPORT_DAYS * DAY),
   ]);
 }
+
+// ======================================================================
+// Accounts: optional. Signing in keeps a copy of an app's saved data (for
+// Dailies, what the pages keep on the phone) so it comes back on another phone
+// or after a reinstall. docs/accounts.md says what is kept and for how long.
+//
+// A Telo One account, not a Dailies one: one account per person, with a saved
+// copy for each app under it, so other apps can sign in to the same account
+// later. Three ways in, none with a password: a 6-digit code by email, Sign in
+// with Apple and Sign in with Google (the apps sign in themselves and send the
+// provider's ID token, which is checked here against the provider's own keys).
+// ======================================================================
+
+const SAVE_MAX = 256 * 1024; // one app's saved copy
+const APPS = /^(dailies|muster|tally|pencil)$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAIL_CODE_MINUTES = 10;
+const MAIL_TRIES = 5; // wrong codes before a code is used up
+const MAILS_PER_ADDRESS = 5; // codes sent to one address an hour
+const MAILS_PER_NETWORK = 20; // codes sent from one network an hour
+const SIGN_INS = 30; // sign-ins from one network an hour
+const SESSION_DAYS = 365; // a session unused this long is ended
+const ACCOUNT_DAYS = 730; // an account unused this long is deleted, with its copies
+const TOKEN = /^Bearer ([A-Za-z0-9_-]{43})$/;
+const MAIL_FROM = 'Dailies <no-reply@teloone.au>';
+
+const cleanEmail = s => (typeof s === 'string' ? s.trim().toLowerCase() : '');
+const codeHash = (email, code) => sha256(`telo one sign-in ${email}.${code}`);
+const tokenHash = token => sha256(`telo one session ${token}`);
+// Six digits, each as likely as the next.
+function sixDigits() {
+  let code = '';
+  while (code.length < 6) for (const b of crypto.getRandomValues(new Uint8Array(8))) if (b < 250 && code.length < 6) code += String(b % 10);
+  return code;
+}
+
+// ---- the providers' ID tokens ----
+// Their keys are fetched when needed and kept for an hour in this Worker.
+const KEYS = {
+  apple: { url: 'https://appleid.apple.com/auth/keys', issuers: ['https://appleid.apple.com'] },
+  google: { url: 'https://www.googleapis.com/oauth2/v3/certs', issuers: ['https://accounts.google.com', 'accounts.google.com'] },
+};
+const keyCache = {};
+async function providerKeys(provider, fetcher = fetch) {
+  const c = keyCache[provider];
+  if (c && c.until > Date.now()) return c.keys;
+  const res = await fetcher(KEYS[provider].url);
+  if (!res.ok) refuse(503, 'Try again', 'try-again');
+  const { keys } = await res.json();
+  keyCache[provider] = { keys, until: Date.now() + HOUR };
+  return keys;
+}
+const b64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+// The token's claims if it is signed by the provider, for us, current, and (Apple)
+// carries our nonce. Otherwise a 401.
+async function checkIdToken(provider, token, audiences, { nonce, now, keys }) {
+  const bad = () => refuse(401, 'Sign-in not accepted', 'bad-token');
+  if (typeof token !== 'string' || token.length > 4096) bad();
+  const parts = token.split('.');
+  if (parts.length !== 3) bad();
+  let head, claims;
+  try { head = JSON.parse(new TextDecoder().decode(b64url(parts[0]))); claims = JSON.parse(new TextDecoder().decode(b64url(parts[1]))); } catch { bad(); }
+  if (head.alg !== 'RS256') bad();
+  const jwk = (keys || await providerKeys(provider)).find(k => k.kid === head.kid);
+  if (!jwk) bad();
+  const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  if (!ok) bad();
+  const auds = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!KEYS[provider].issuers.includes(claims.iss) || !auds.some(a => audiences.includes(a))) bad();
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 < now - 5 * MINUTE) bad();
+  if (typeof claims.sub !== 'string' || !claims.sub) bad();
+  // Apple: the app sends the nonce it asked with, and Apple signs its hash.
+  if (provider === 'apple' && (typeof nonce !== 'string' || claims.nonce !== await sha256(nonce))) bad();
+  return claims;
+}
+const verified = c => c.email_verified === true || c.email_verified === 'true';
+
+// ---- accounts and sessions ----
+// The account a way in leads to: the one it has led to before; else, for an
+// address the provider vouches for, the account that already has that address
+// (so email and Google with the same address are one account); else a new one.
+async function accountFor(db, provider, subject, email, now) {
+  const seen = await db.prepare('SELECT account_id FROM logins WHERE provider = ? AND subject = ?').bind(provider, subject).first();
+  let id = seen && seen.account_id;
+  if (!id && email) {
+    const same = await db.prepare('SELECT id FROM accounts WHERE email = ? ORDER BY created LIMIT 1').bind(email).first();
+    id = same && same.id;
+  }
+  const fresh = !id;
+  if (fresh) id = randomId(16);
+  await db.batch([
+    ...(fresh ? [db.prepare('INSERT INTO accounts (id, email, created, seen) VALUES (?, ?, ?, ?)').bind(id, email || '', now, now)] : []),
+    db.prepare('INSERT OR IGNORE INTO logins (provider, subject, account_id) VALUES (?, ?, ?)').bind(provider, subject, id),
+    db.prepare("UPDATE accounts SET seen = ?, email = CASE WHEN email = '' THEN ? ELSE email END WHERE id = ?").bind(now, email || '', id),
+  ]);
+  return id;
+}
+async function startSession(db, accountId, via, now) {
+  const token = randomId(43);
+  await db.prepare('INSERT INTO sessions (hash, account_id, via, created, seen) VALUES (?, ?, ?, ?, ?)').bind(await tokenHash(token), accountId, via, now, now).run();
+  const acc = await db.prepare('SELECT email FROM accounts WHERE id = ?').bind(accountId).first();
+  return { token, email: acc ? acc.email : '', via };
+}
+// The signed-in account, or a 401.
+async function signedIn(db, request, now) {
+  const m = TOKEN.exec(request.headers.get('Authorization') || '');
+  if (!m) refuse(401, 'Sign in', 'signed-out');
+  const hash = await tokenHash(m[1]);
+  const s = await db.prepare('SELECT s.account_id, s.via, s.seen, a.email, a.created FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.hash = ?').bind(hash).first();
+  if (!s || s.seen < now - SESSION_DAYS * DAY) refuse(401, 'Sign in', 'signed-out');
+  // Marked as used at most once an hour, so reading doesn't always write.
+  if (s.seen < now - HOUR) {
+    await db.batch([
+      db.prepare('UPDATE sessions SET seen = ? WHERE hash = ?').bind(now, hash),
+      db.prepare('UPDATE accounts SET seen = ? WHERE id = ?').bind(now, s.account_id),
+    ]);
+  }
+  return { id: s.account_id, via: s.via, email: s.email, created: s.created, hash };
+}
+const audiencesOf = (env, name) => String((env && env[name]) || '').split(',').map(x => x.trim()).filter(Boolean);
+
+// The code goes out through Resend (RESEND_API_KEY, a Worker secret, never in this
+// repository), from MAIL_FROM (a var: a sender on a domain verified in Resend). Its free
+// plan sends 100 a day: past that, email sign-in says it is busy and Apple and Google,
+// which cost nothing, still work.
+async function sendCode(env, email, code) {
+  if (!env.RESEND_API_KEY) refuse(503, 'Email sign-in is not available', 'no-mail');
+  const text = `Your Dailies sign-in code is ${code}\n\nIt works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.\n\nDailies, by Telo One`;
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#17181B">` +
+    `<p style="font-size:16px;margin:0 0 16px">Your Dailies sign-in code is</p>` +
+    `<p style="font-size:34px;font-weight:600;letter-spacing:6px;margin:0 0 16px;color:#2C53C4">${code}</p>` +
+    `<p style="font-size:14px;color:#5F6168;margin:0">It works for ${MAIL_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p></div>`;
+  let res;
+  try {
+    res = await (env.MAIL_FETCH || fetch)('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || MAIL_FROM, to: [email], subject: `${code} is your Dailies code`, text, html }),
+    });
+  } catch { refuse(503, 'Try again', 'try-again'); }
+  if (res.status === 429) refuse(503, 'Email sign-in is busy', 'no-mail');
+  if (!res.ok) refuse(503, 'Try again', 'try-again');
+}
+
+async function accountApi(request, env, url, body, now) {
+  const db = env.DB, p = url.pathname.replace(/^\/api\/account/, '') || '/', method = request.method;
+  let m;
+  if (p === '/email') {
+    if (method !== 'POST') NOT_ALLOWED();
+    const email = cleanEmail(body.email);
+    if (email.length > 254 || !EMAIL.test(email)) refuse(400, 'Not an email address', 'email');
+    await limit(db, 'mailnet', await network(request, env), HOUR, MAILS_PER_NETWORK, now);
+    await limit(db, 'mail', await sha256('mail ' + email), HOUR, MAILS_PER_ADDRESS, now);
+    const code = sixDigits();
+    await db.prepare('INSERT INTO mail_codes (email, hash, expires, tries) VALUES (?, ?, ?, 0) ON CONFLICT(email) DO UPDATE SET hash = excluded.hash, expires = excluded.expires, tries = 0')
+      .bind(email, await codeHash(email, code), now + MAIL_CODE_MINUTES * MINUTE).run();
+    await sendCode(env, email, code);
+    return [200, { sent: true }];
+  }
+  if (p === '/email/verify') {
+    if (method !== 'POST') NOT_ALLOWED();
+    const email = cleanEmail(body.email), code = String(body.code || '');
+    if (!EMAIL.test(email) || !/^\d{6}$/.test(code)) refuse(400, 'That code isn’t right', 'code');
+    await limit(db, 'signin', await network(request, env), HOUR, SIGN_INS, now);
+    const row = await db.prepare('SELECT hash, expires, tries FROM mail_codes WHERE email = ?').bind(email).first();
+    if (!row || row.expires <= now || row.tries >= MAIL_TRIES) refuse(400, 'That code has run out', 'expired');
+    if (!sameHash(row.hash, await codeHash(email, code))) {
+      await db.prepare('UPDATE mail_codes SET tries = tries + 1 WHERE email = ?').bind(email).run();
+      refuse(400, 'That code isn’t right', 'code');
+    }
+    await db.prepare('DELETE FROM mail_codes WHERE email = ?').bind(email).run();
+    const id = await accountFor(db, 'email', email, email, now);
+    return [200, await startSession(db, id, 'email', now)];
+  }
+  if ((m = /^\/(apple|google)$/.exec(p))) {
+    if (method !== 'POST') NOT_ALLOWED();
+    const provider = m[1];
+    const auds = audiencesOf(env, provider === 'apple' ? 'APPLE_AUDIENCES' : 'GOOGLE_AUDIENCES');
+    if (!auds.length) refuse(503, 'Not available', 'unavailable');
+    await limit(db, 'signin', await network(request, env), HOUR, SIGN_INS, now);
+    const claims = await checkIdToken(provider, body.idToken, auds, { nonce: body.nonce, now, keys: env.TEST_KEYS && env.TEST_KEYS[provider] });
+    const email = claims.email && verified(claims) ? cleanEmail(claims.email) : '';
+    // Apple's private relay addresses are only for that app's mail: never matched to another account.
+    const match = provider === 'apple' && /@privaterelay\.appleid\.com$/.test(email) ? '' : email;
+    const id = await accountFor(db, provider, claims.sub, match, now);
+    if (!match && email) await db.prepare("UPDATE accounts SET email = ? WHERE id = ? AND email = ''").bind(email, id).run();
+    return [200, await startSession(db, id, provider, now)];
+  }
+  if (p === '/') {
+    const me = await signedIn(db, request, now);
+    if (method === 'GET') {
+      const apps = (await db.prepare('SELECT app, updated FROM saves WHERE account_id = ?').bind(me.id).all()).results;
+      return [200, { email: me.email, via: me.via, created: me.created, apps }];
+    }
+    if (method === 'DELETE') {
+      // Everything, at once: the account, every way in, every session and every saved copy.
+      await db.batch([
+        db.prepare('DELETE FROM saves WHERE account_id = ?').bind(me.id),
+        db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(me.id),
+        db.prepare('DELETE FROM logins WHERE account_id = ?').bind(me.id),
+        db.prepare('DELETE FROM accounts WHERE id = ?').bind(me.id),
+      ]);
+      return [200, { deleted: true }];
+    }
+    NOT_ALLOWED();
+  }
+  if (p === '/signout') {
+    if (method !== 'POST') NOT_ALLOWED();
+    const me = await signedIn(db, request, now);
+    await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(me.hash).run();
+    return [200, { signedOut: true }];
+  }
+  if ((m = /^\/data\/([a-z]+)$/.exec(p))) {
+    const app = m[1];
+    if (!APPS.test(app)) refuse(404, 'No such app', 'no-app');
+    const me = await signedIn(db, request, now);
+    if (method === 'GET') {
+      const row = await db.prepare('SELECT data, updated FROM saves WHERE account_id = ? AND app = ?').bind(me.id, app).first();
+      let data = {};
+      try { data = row ? JSON.parse(row.data) : {}; } catch {}
+      return [200, { data, updated: row ? row.updated : 0 }];
+    }
+    if (method === 'PUT') {
+      const data = body.data;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) refuse(400, 'Nothing to save', 'bad-request');
+      for (const [k, v] of Object.entries(data)) if (typeof v !== 'string' || k.length > 100) refuse(400, 'Not saved', 'bad-request');
+      const text = JSON.stringify(data);
+      if (text.length > SAVE_MAX) refuse(413, 'Too long', 'too-long');
+      await limit(db, 'save', me.id, MINUTE, WRITES, now);
+      await db.prepare('INSERT INTO saves (account_id, app, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, app) DO UPDATE SET data = excluded.data, updated = excluded.updated')
+        .bind(me.id, app, text, now).run();
+      return [200, { updated: now }];
+    }
+    NOT_ALLOWED();
+  }
+  refuse(404, 'Not found', 'not-found');
+}
+
+// Accounts' housekeeping, with Groups' (the daily Cron Trigger).
+async function accountHousekeeping(db, now) {
+  const old = now - ACCOUNT_DAYS * DAY, idle = 'SELECT id FROM accounts WHERE seen < ?';
+  await db.batch([
+    db.prepare('DELETE FROM mail_codes WHERE expires <= ?').bind(now),
+    db.prepare('DELETE FROM sessions WHERE seen < ?').bind(now - SESSION_DAYS * DAY),
+    db.prepare(`DELETE FROM saves WHERE account_id IN (${idle})`).bind(old),
+    db.prepare(`DELETE FROM sessions WHERE account_id IN (${idle})`).bind(old),
+    db.prepare(`DELETE FROM logins WHERE account_id IN (${idle})`).bind(old),
+    db.prepare('DELETE FROM accounts WHERE seen < ?').bind(old),
+  ]);
+}
+export { checkIdToken, accountHousekeeping };

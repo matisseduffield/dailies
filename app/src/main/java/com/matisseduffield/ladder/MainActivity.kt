@@ -260,7 +260,11 @@ class MainActivity : ComponentActivity() {
         when (msg.optString("type")) {
             "hello" -> {
                 page = reply
-                send(JSONObject().put("type", "info").put("version", BuildConfig.VERSION_NAME).put("updates", BuildConfig.SELF_UPDATER))
+                send(
+                    JSONObject().put("type", "info").put("version", BuildConfig.VERSION_NAME).put("updates", BuildConfig.SELF_UPDATER)
+                        // The ways into an account this app can do itself (email is always there).
+                        .put("signIn", org.json.JSONArray(if (GoogleSignIn.available) listOf("google") else emptyList<String>())),
+                )
                 updates.onPageReady()
             }
             "back" -> {
@@ -281,6 +285,11 @@ class MainActivity : ComponentActivity() {
             )
             "copy" -> msg.optString("text").takeIf { it.isNotEmpty() && it.length <= 200 }?.let { text ->
                 runCatching { getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Dailies", text)) }
+            }
+            "signIn" -> if (msg.optString("provider") == "google") {
+                lifecycleScope.launch { send(GoogleSignIn.run(this@MainActivity)) }
+            } else {
+                send(JSONObject().put("type", "signIn").put("provider", msg.optString("provider")).put("error", "unavailable"))
             }
             "checkUpdate" -> updates.checkNow()
             "installUpdate" -> updates.installPending()
