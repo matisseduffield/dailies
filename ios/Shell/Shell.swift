@@ -198,6 +198,10 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
                 self?.send(answer)
                 self?.signingIn = nil
             }
+        case "theme":
+            // Light or dark as picked in Settings; the bars and the page follow it.
+            let mode = msg["mode"] as? String
+            view.window?.overrideUserInterfaceStyle = mode == "light" ? .light : mode == "dark" ? .dark : .unspecified
         case "copy":
             if let text = msg["text"] as? String, !text.isEmpty, text.count <= 200 { UIPasteboard.general.string = text }
         default:

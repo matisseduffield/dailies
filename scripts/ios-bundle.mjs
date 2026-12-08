@@ -54,6 +54,7 @@ export const KEEP = [
   'index.html',
   'shared.css',
   'clock.js',
+  'theme.js',
   'today.js',
   'next.js',
   'groups.js',
@@ -179,17 +180,17 @@ export function strip(text, name = 'text') {
 // stale), and the line that hands a script to the tests when Node loads it. The third
 // is one attribute, which a comment can't mark: see REMINDER below.
 const VERSIONED = /\b(src|href)="([^"?#:]+)\?v=\d+"/g;
-const REMINDER = '<button class="menu-row" id="remindToggle" type="button" role="menuitemcheckbox" aria-checked="false" hidden>';
+const REMINDER = '<div id="remindGroup" hidden>';
 // Where an `else` follows it (else root.Name = lib), what the else does is kept.
 const TEST_EXPORT = /^([ \t]*)if \(typeof module === 'object' && module\.exports\) module\.exports = \w+;[ \t]*\r?\n(?:[ \t]*else[ \t]+(?=\S))?/gm;
 export function tidy(text, file) {
   if (file.endsWith('.html')) {
     if (!VERSIONED.test(text)) throw new Error(`web/${file}: expected its files to be named with ?v=N`);
     text = text.replace(VERSIONED, '$1="$2"');
-    // The reminder is the iPhone app's own. In web/ its menu row starts hidden, because the
-    // website and the Android app never show it; in the copy it is there from the start.
+    // The reminder is the apps' own. In web/ its part of Settings starts hidden, because the
+    // website never shows it; in the copy it is there from the start.
     if (file === 'index.html') {
-      if (text.split(REMINDER).length !== 2) throw new Error('web/index.html: expected the reminder row once, starting hidden');
+      if (text.split(REMINDER).length !== 2) throw new Error('web/index.html: expected the reminder settings once, starting hidden');
       text = text.replace(REMINDER, REMINDER.replace(' hidden>', '>'));
     }
     return text;

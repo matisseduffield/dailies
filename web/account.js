@@ -458,7 +458,22 @@
   });
 
   // The menu's row: Sign in, or Account once signed in.
-  function label() { const l = $('accountLabel'); if (l) l.textContent = A.signedIn() ? 'Account' : 'Sign in'; }
+  // Settings' account row: who is signed in, or the way to sign in.
+  const PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5.5 19.5c1.2-3 3.7-4.6 6.5-4.6s5.3 1.6 6.5 4.6"/></svg>';
+  function label() {
+    const l = $('accountLabel'), sub = $('accountSub'), av = $('accountAvatar');
+    if (!l) return;
+    const m = A.me();
+    if (m && m.token) {
+      l.textContent = m.email || 'Account';
+      if (sub) sub.textContent = `Signed in with ${VIA[m.via] || 'email'}`;
+      if (av) av.textContent = (m.email || '?').slice(0, 1);
+    } else {
+      l.textContent = 'Sign in';
+      if (sub) sub.textContent = 'Save your streaks on every phone';
+      if (av) av.replaceChildren(svg(PERSON));
+    }
+  }
   label();
 
   // Saves by itself: when the app goes to the background, and coming back.

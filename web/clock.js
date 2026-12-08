@@ -97,3 +97,44 @@
   root.Clock = Clock;
   if (typeof module === 'object' && module.exports) module.exports = Clock;
 })(globalThis);
+
+/* ios:cut */
+// The daily reminder in the Android app: the same plan the iPhone app's own script makes.
+// One for each of the next two weeks at the time picked in Settings, and none today once a
+// game has been opened; the app sets them as alarms. The website has none.
+(function (root) {
+  if (!root.ladderApp || root.ladderRemind || !root.addEventListener) return;
+  root.ladderRemind = () => {
+    const items = [];
+    try {
+      if (localStorage.getItem('hub.remind') === 'true') {
+        let hour = 18, minute = 0;
+        try {
+          const t = /^(\d\d):(\d\d)$/.exec(JSON.parse(localStorage.getItem('hub.remindAt')) || '');
+          if (t) { hour = Math.min(23, +t[1]); minute = Math.min(59, +t[2]); }
+        } catch {}
+        const day = (root.Clock ? root.Clock.now() : new Date()).toDateString();
+        let played = false;
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key.startsWith('hub.')) continue;
+          try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            if (saved && saved.date === day) played = true;
+          } catch {}
+        }
+        for (let d = 0; d < 14; d++) {
+          if (!d && played) continue;
+          const at = new Date();
+          at.setDate(at.getDate() + d);
+          at.setHours(hour, minute, 0, 0);
+          if (at.getTime() > Date.now()) items.push({ id: 'day-' + d, at: at.getTime(), title: 'Dailies', body: "Today's puzzles are waiting." });
+        }
+      }
+      root.ladderApp.postMessage(JSON.stringify({ type: 'notify', items }));
+    } catch {}
+  };
+  root.addEventListener('pagehide', root.ladderRemind);
+  root.document.addEventListener('visibilitychange', () => { if (root.document.hidden) root.ladderRemind(); });
+})(globalThis);
+/* ios:end */

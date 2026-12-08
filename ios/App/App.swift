@@ -66,13 +66,18 @@ enum Page {
       };
       window.ladderClockSet = () => { take(); dispatchEvent(new Event('clock')); };
 
-      // The 6 pm reminder: one for each of the next two weeks, and none today
+      // The daily reminder, at the time picked in Settings (6 pm unless changed): one for each of the next two weeks, and none today
       // once a game has been opened. Opening the app makes the list again, so
       // it stops by itself for someone who has stopped playing.
       window.ladderRemind = () => {
         const items = [];
         try {
           if (localStorage.getItem('hub.remind') === 'true') {
+            let hour = 18, minute = 0;
+            try {
+              const t = /^(\d\d):(\d\d)$/.exec(JSON.parse(localStorage.getItem('hub.remindAt')) || '');
+              if (t) { hour = Math.min(23, +t[1]); minute = Math.min(59, +t[2]); }
+            } catch (e) {}
             const day = (window.Clock ? Clock.now() : new Date()).toDateString();
             let played = false;
             for (let i = 0; i < localStorage.length; i++) {
@@ -87,7 +92,7 @@ enum Page {
               if (!d && played) continue;
               const at = new Date();
               at.setDate(at.getDate() + d);
-              at.setHours(18, 0, 0, 0);
+              at.setHours(hour, minute, 0, 0);
               if (at.getTime() > Date.now()) items.push({ id: 'day-' + d, at: at.getTime(), title: 'Dailies', body: "Today's puzzles are waiting." });
             }
           }

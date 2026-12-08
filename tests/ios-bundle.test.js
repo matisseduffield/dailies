@@ -71,7 +71,7 @@ test('the puzzles and the rules in it are the website\'s, less the line the test
 const ELSEWHERE = [
   'installUpdate', 'checkUpdate', 'updateCard', 'Update available', 'Check for updates', 'selfUpdates',
   'pwa.js', 'manifest.json', 'installHint', 'Add to Home Screen', 'apple-touch-icon',
-  '__VERSION__', 'Android', 'appassets.androidplatform.net', 'workers\\.dev', 'location.host', "m.platform === 'ios'",
+  '__VERSION__', 'Android', 'appassets.androidplatform.net', 'workers\\.dev', 'location.host', "typeof m.notifications === 'boolean'",
   'navigator.share', 'navigator.clipboard', 'serverClock', "fetch('/now'", 'sessionStorage', 'theme-color',
   'module.exports', 'shared.css?v=', 'if (!app) return;',
 ];
@@ -95,9 +95,9 @@ test('the copy is constant where the sources ask where they are', () => {
   assert.match(read(out, 'index.html'), /const app = window\.ladderApp;/);
   assert.match(read(out, 'index.html'), /<link rel="stylesheet" href="shared\.css">/);
   assert.match(read(out, 'clock.js'), /root\.ladderClock\.read\(\)/);
-  // The reminder row is on the page from the start, not waiting on the app to show it.
-  assert.match(read(out, 'index.html'), /id="remindToggle" type="button" role="menuitemcheckbox" aria-checked="false"></);
-  assert.match(read(WEB, 'index.html'), /id="remindToggle" type="button" role="menuitemcheckbox" aria-checked="false" hidden></);
+  // The reminder's part of Settings is on the page from the start, not waiting on the app to show it.
+  assert.match(read(out, 'index.html'), /<div id="remindGroup">/);
+  assert.match(read(WEB, 'index.html'), /<div id="remindGroup" hidden>/);
   // The sources keep the originals.
   assert.match(read(WEB, 'index.html'), /const inApp = location\.hostname === 'appassets\.androidplatform\.net';/);
   assert.match(read(WEB, 'clock.js'), /if \(root\.serverClock\) \{/);
@@ -114,7 +114,7 @@ test('the pages and the app say the same things to each other', () => {
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
-  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn'].sort());
+  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme'].sort());
   // What the shell tells a page, the copy listens for.
   // SignIn.swift answers Continue with Apple or Google, through the shell.
   const told = new Set([...(shell + read(ROOT, 'ios/Shell/SignIn.swift')).matchAll(/"type": "(\w+)"/g)].map(m => m[1]));
@@ -143,7 +143,7 @@ test('About has the same card and rows in every edition, and the update row only
     // Every row has the chevron; none has a value at its far end.
     assert.equal((page.match(/class="about-row"[^\n]*<path d="M9 5l7 7-7 7"\/><\/svg><\/(a|button)>/g) || []).length, rows(page).length);
     // Back leaves it, in the apps as in the browser: it is among the pages Back closes, top one first.
-    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, \.\.\.AccountUI\.sheets, about\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
+    assert.match(page, /window\.ladderBack = \(\) => \{[\s\S]*?for \(const d of \[rules, nameSheet, invite, agreeSheet, hiddenSheet, mailSheet, person, page, gsheet, \.\.\.AccountUI\.sheets, about, \$\('settingsSheet'\)\]\) \{[\s\S]*?d\.close\(\);\s*return true;[\s\S]*?return false;\s*\};/);
   }
   assert.match(web, /<small id="aboutNote" aria-live="polite"><\/small>/);
 });

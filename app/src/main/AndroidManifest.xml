@@ -3,6 +3,8 @@
 
     <!-- The trusted clock, and update checks in the github flavor; the game itself works offline. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The daily reminder, only once it is turned on in Settings. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -38,5 +40,6 @@
                 <data android:pathPrefix="/g/" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Reminders$Receiver" android:exported="false" />
     </application>
 </manifest>
