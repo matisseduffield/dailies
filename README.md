@@ -237,8 +237,8 @@ letter at a time, and every step has to be a word.
 - Today / Practice tabs: practice ladders are random, short (par 4 to 5),
   medium (6 to 7) or long (8 to 9); New ladder picks the length.
 - How to play (top bar) opens by itself on the first visit.
-- Android app: Play builds use Google Play's own update prompt; the APK from
-  `dailies-releases` checks there for a newer version and points to Google Play.
+- Android app: comes only from Google Play. When Play has a newer version, a
+  prompt offers to open the Play page. No APK is published.
   The iPhone app asks the App Store once a day (`ios/App/StoreUpdate.swift`).
 - In a browser: https://dailies.teloone.au (shared results link here, as
   `dailies.teloone.au/slugle`, so friends can play without the app; `/app` gets
@@ -333,7 +333,8 @@ new game folder, has to be added there. Both iOS workflows run it before XcodeGe
 
 ## Releasing
 
-Commit, then push an annotated `v*` tag. Actions builds a signed APK and
-publishes it with `latest.json` to `dailies-releases`; the tag message's `- `
+Commit, then push an annotated `v*` tag. Actions builds the signed Play bundle
+(an artifact) and publishes the pages to `dailies-releases`; no APK is published,
+the apps install and update only from the stores. The tag message's `- `
 lines become the release notes on GitHub. When `lib.js` or a game's data
 changes, bump its `?v=` in `index.html` so browsers don't mix old and new.
