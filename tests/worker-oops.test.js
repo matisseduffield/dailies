@@ -66,3 +66,22 @@ test('no email without the address or the key', { skip }, async () => {
   await worker.scheduled({}, env);
   assert.equal(calls, 0);
 });
+
+test('a full table takes no new errors but still counts ones it has; quoted text is blanked in the stack too', { skip }, async () => {
+  const worker = await load(), env = { DB: fakeD1() };
+  const put = env.DB.raw.prepare("INSERT INTO oops VALUES (?, 'app', 'web', '', '/', 'x', '', 1, 1, 1)");
+  for (let i = 0; i < 999; i++) put.run('k' + i);
+  // The key of the report below, made as the Worker makes it.
+  const message = 'TypeError: full test', top = '';
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(['app', 'web', '', message, top].join('|')));
+  const key = [...new Uint8Array(hash).slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
+  put.run(key);
+  await report(worker, env, { message, platform: 'w' });
+  await report(worker, env, { message: 'TypeError: a new one', platform: 'w' });
+  const rows = env.DB.raw.prepare('SELECT key, count FROM oops WHERE key = ? OR message LIKE ?').all(key, '%new one%');
+  assert.deepEqual(rows.map(r => [r.key === key, r.count]), [[true, 2]]);
+  env.DB.raw.exec('DELETE FROM oops');
+  await report(worker, env, { message: 'Error: bad "my secret plan"', stack: 'Error: bad "my secret plan"\n  at x (/a.js:1:2)', platform: 'w' });
+  const r = env.DB.raw.prepare('SELECT message, stack FROM oops').get();
+  assert.deepEqual([r.message, r.stack], ['Error: bad "~"', 'Error: bad "~"\n  at x (/a.js:1:2)']);
+});
