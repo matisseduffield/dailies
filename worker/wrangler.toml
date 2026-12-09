@@ -15,8 +15,8 @@ routes = [{ pattern = "dailies.teloone.au", custom_domain = true }]
 # Accounts (docs/accounts.md): whose sign-in tokens are ours, and who codes come from.
 # Not secrets. RESEND_API_KEY is a secret, set with `wrangler secret put`.
 [vars]
-APPLE_AUDIENCES = "com.matisseduffield.ladder"
-GOOGLE_AUDIENCES = "444826735044-u1nsuqr3l4gk21u8iqrjdevq1iftma5i.apps.googleusercontent.com,444826735044-icls2tp7ducfjtng3pg0pkpi1m1h87cd.apps.googleusercontent.com"
+APPLE_AUDIENCES = "com.matisseduffield.ladder,com.matisseduffield.pencil"
+GOOGLE_AUDIENCES = "444826735044-u1nsuqr3l4gk21u8iqrjdevq1iftma5i.apps.googleusercontent.com,444826735044-icls2tp7ducfjtng3pg0pkpi1m1h87cd.apps.googleusercontent.com,444826735044-5suuf1n9s7u6mtc8jbruvbss9b681us7.apps.googleusercontent.com"
 MAIL_FROM = "Dailies <no-reply@teloone.au>"
 
 [[d1_databases]]

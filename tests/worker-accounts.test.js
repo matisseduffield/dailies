@@ -176,3 +176,24 @@ test('housekeeping: unused accounts and old sessions go', { skip }, async () => 
   await accountHousekeeping(env.DB, Date.now() + 731 * 864e5);
   for (const t of ['accounts', 'logins', 'sessions']) assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n, 0, t);
 });
+
+test('Pencil: its own name on the code email, more room for its copy, its iPhone app may call', { skip }, async () => {
+  const { worker, env, call, mail } = await setup();
+  assert.equal((await call('POST', '/email', { body: { email: 'golfer@example.com', app: 'pencil' } })).status, 200);
+  assert.equal(mail[0].from, 'Pencil <no-reply@teloone.au>');
+  assert.match(mail[0].subject, /is your Pencil code$/);
+  assert.match(mail[0].text, /^Your Pencil sign-in code is \d{6}/);
+  // Anything else is Dailies, as before.
+  await call('POST', '/email', { body: { email: 'other@example.com', app: '<b>x</b>' } });
+  assert.equal(mail[1].from, 'Dailies <no-reply@teloone.au>');
+  const token = (await call('POST', '/email/verify', { body: { email: 'golfer@example.com', code: /(\d{6})/.exec(mail[0].text)[1] } })).body.token;
+  assert.ok(token);
+  const big = { 'pencil.v1': 'x'.repeat(600 * 1024) };
+  assert.equal((await call('PUT', '/data/pencil', { token, body: { data: big } })).status, 200);
+  assert.equal((await call('PUT', '/data/dailies', { token, body: { data: big } })).status, 413);
+  assert.equal((await call('GET', '/data/pencil', { token })).body.data['pencil.v1'].length, 600 * 1024);
+  for (const [origin, ok] of [['app://pencil', true], ['app://dailies', true], ['app://other', false]]) {
+    const res = await worker.fetch(new Request('https://dailies.teloone.au/api/account/email', { method: 'OPTIONS', headers: { Origin: origin } }), env);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), ok ? origin : null);
+  }
+});
