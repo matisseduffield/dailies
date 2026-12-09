@@ -52,6 +52,7 @@ export const DATA = Object.entries(GAMES).flatMap(([game, files]) => files.map(f
 // until someone says which it is.
 export const KEEP = [
   'index.html',
+  'oops.js',
   'shared.css',
   'clock.js',
   'theme.js',
@@ -118,7 +119,7 @@ export const FORBIDDEN_CODE = [
 
 // The files that talk to a server: Groups and accounts, to their own API at dailies.teloone.au. Anywhere
 // else, a fetch is still refused.
-export const NETWORK = ['groups.js', 'account.js'];
+export const NETWORK = ['groups.js', 'account.js', 'oops.js'];
 // Every address the copy may name: the two links on the About page (the privacy policy and
 // the terms), and the Groups server, which a group's invite link also names. The check wants
 // exactly these, no more and no fewer, so a new address is a decision.

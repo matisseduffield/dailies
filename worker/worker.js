@@ -10,7 +10,8 @@
 //   GET  /.well-known/...      so the apps open invite links themselves
 //   *    /api/...              Groups (docs/groups-api.md), with a D1 database bound as DB
 //   *    /api/account/...      optional accounts (docs/accounts.md), in the same database
-//   scheduled                  the daily Cron Trigger: Groups' housekeeping
+//   POST /api/oops             an error report from the app (see "Error reports" at the end)
+//   scheduled                  the daily Cron Trigger: Groups' housekeeping, and the day's error email
 //
 // The games are static pages that run entirely in the browser, so this mostly
 // passes files through with the right types. It also tells the time, so a phone's
@@ -63,9 +64,10 @@ const isPage = p => p !== '/app' && p !== '/now' && (p === '/' || /^\/[a-z]+\/(i
 const linksFile = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600', ...HEADERS } });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return groupsApi(request, env, url);
+    if (url.pathname === '/api/oops' && request.method === 'POST') return oopsReport(request, env);
+    if (url.pathname.startsWith('/api/')) return groupsApi(request, env, url, ctx);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: HEADERS });
     if (url.pathname === '/app') return new Response(null, { status: 302, headers: { Location: APK, 'Cache-Control': 'no-store', ...HEADERS } });
     if (url.pathname === '/now') return new Response(reading(request), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...HEADERS } });
@@ -103,7 +105,10 @@ export default {
   // means things go a day later, never that they stay.
   async scheduled(event, env) {
     if (!env || !env.DB) return;
-    await housekeeping(env.DB, Date.now());
+    // Yesterday's error reports from every app go out first, so a fault below can't hold them up.
+    await oopsMail(env, Date.now());
+    await oopsTidy(env);
+    try { await housekeeping(env.DB, Date.now()); } catch (e) { await oopsServer(env, null, e, 'nightly'); throw e; }
     // Accounts' tables come with their own migration; until it has run there is nothing to tidy.
     try { await accountHousekeeping(env.DB, Date.now()); } catch {}
   },
@@ -321,7 +326,7 @@ async function readBody(request, max = MAX_BODY) {
   return body;
 }
 
-async function groupsApi(request, env, url) {
+async function groupsApi(request, env, url, ctx) {
   const cors = corsFor(request.headers.get('Origin'));
   const reply = (status, data, extra = {}) =>
     new Response(status === 304 ? null : JSON.stringify(data), { status, headers: { ...API_HEADERS, ...cors, ...extra } });
@@ -336,6 +341,8 @@ async function groupsApi(request, env, url) {
     return reply(status, data, extra);
   } catch (e) {
     if (e instanceof Refusal) return reply(e.status, { error: e.message, code: e.code });
+    // Kept as an error report (the error itself, not the request: see "Error reports").
+    if (env && env.DB) oopsServer(env, ctx, e, url.pathname);
     // Nothing about the request is logged: the pages read a 5xx as "can't reach" and try again later.
     return reply(503, { error: 'Try again', code: 'try-again' });
   }
@@ -876,3 +883,145 @@ async function accountHousekeeping(db, now) {
   ]);
 }
 export { checkIdToken, accountHousekeeping };
+
+// ---- Error reports --------------------------------------------------------------------------------------------
+// POST /api/oops: the app's error reports (web/oops.js sends them as text/plain with no-cors, so no CORS is needed;
+// platform is i, a or w: iPhone, Android or website),
+// and anything that breaks in this Worker itself. One row per distinct error (table `oops`): how many times, first
+// and last seen. No IP address, names, links or ids are kept: they're blanked by the app and again here.
+// D1 writes are shared by every app on the account, so this can't flood them: the table holds at most OOPS_ROWS
+// errors, a known error is written again at most once per OOPS_EVERY per server copy (the times in between are
+// added up in memory and written then), and one server copy writes at most OOPS_HOURLY times an hour.
+// The daily email of what broke is sent by the dailies Worker. Rows not seen for OOPS_KEEP_DAYS are deleted.
+const OOPS_ROWS = 1000;
+const OOPS_EVERY = 10 * 60 * 1000;
+const OOPS_HOURLY = 30;
+const OOPS_KEEP_DAYS = 30;
+const OOPS_NOISE = /Failed to fetch|Load failed|NetworkError|network connection|Internet connection|offline|AbortError|aborted|ResizeObserver loop|^Script error\.?$/i;
+const oopsState = { hour: 0, writes: 0, keys: new Map() };
+
+function oopsClean(s, n) {
+  return String(s == null ? '' : s).slice(0, n * 4)
+    .replace(/(?:https?|app|file):\/\/[^\/\s)]*/g, '')
+    .replace(/[?#][^\s)'":]*/g, '')
+    .replace(/\/([gj])\/[^\/\s):]+/g, '/$1/~')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '~@~')
+    .replace(/[\w-]{12,}/g, function (w) { return /\d/.test(w) ? '~' : w; })
+    .replace(/[\u0000-\u0008\u000b-\u001f]/g, '')
+    .slice(0, n);
+}
+
+// Keep one error: side is 'app' or 'server'. Never throws.
+async function oopsKeep(env, side, r) {
+  try {
+    if (!env.DB) return;
+    const message = oopsClean(r.message, 300).replace(/\d{5,}/g, '#');
+    if (!message || OOPS_NOISE.test(message)) return;
+    const row = {
+      side, message,
+      stack: oopsClean(r.stack, 800).replace(/(^|[^:\d])\d{5,}/g, '$1#'),
+      place: oopsClean(r.place, 80),
+      platform: { i: 'ios', a: 'android', w: 'web', server: 'server' }[r.platform] || 'web',
+      version: String(r.version || '').replace(/[^\w.-]/g, '').slice(0, 20),
+    };
+    const top = (row.stack.split('\n').find(l => /:\d+/.test(l)) || '').trim();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([side, row.platform, row.version, row.message, top].join('|')));
+    const key = [...new Uint8Array(digest).slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const now = Date.now(), hour = Math.floor(now / 3600000);
+    const k = oopsState.keys.get(key) || { at: 0, n: 0 };
+    k.n++;
+    oopsState.keys.set(key, k);
+    if (now - k.at < OOPS_EVERY) return;
+    if (oopsState.hour !== hour) { oopsState.hour = hour; oopsState.writes = 0; }
+    if (oopsState.writes >= OOPS_HOURLY) return;
+    if (oopsState.keys.size > 500) oopsState.keys.clear();
+    oopsState.writes++;
+    const n = k.n;
+    k.at = now; k.n = 0;
+    await env.DB.prepare(
+      'INSERT INTO oops (key, side, platform, version, place, message, stack, count, first_at, last_at) ' +
+      'SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9 WHERE ?10 OR (SELECT COUNT(*) FROM oops) < ?11 ' +
+      'ON CONFLICT(key) DO UPDATE SET count = count + excluded.count, last_at = excluded.last_at')
+      .bind(key, side, row.platform, row.version, row.place, row.message, row.stack, n, now, k.known ? 1 : 0, OOPS_ROWS).run();
+    k.known = true;
+  } catch (e) { /* reporting must never break the app */ }
+}
+
+// The app's report: always answers 204, whatever it sent.
+async function oopsReport(request, env) {
+  try {
+    const text = await request.text();
+    if (text.length <= 8192) {
+      const r = JSON.parse(text);
+      if (r && typeof r === 'object') await oopsKeep(env, 'app', r);
+    }
+  } catch (e) { /* not a report */ }
+  return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*' } });
+}
+
+// This Worker's own error, from a catch that answers 500 or a nightly job that failed.
+function oopsServer(env, ctx, e, place) {
+  const p = oopsKeep(env, 'server', { message: (e && (e.name ? e.name + ': ' : '') + e.message) || String(e), stack: e && e.stack, place, platform: 'server' });
+  if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+  return p;
+}
+
+// Nightly: forget errors not seen for a while.
+async function oopsTidy(env) {
+  try { await env.DB.prepare('DELETE FROM oops WHERE last_at < ?').bind(Date.now() - OOPS_KEEP_DAYS * 86400000).run(); } catch (e) { /* no table yet */ }
+}
+
+// The daily email of what broke, in every app: each app's server keeps its own `oops` table, and this Worker can
+// read the others' (MUSTER_DB, TALLY_DB and PENCIL_DB in wrangler.toml, only ever read). Sent through Resend to
+// OOPS_TO (a Worker secret, so the address is never in this repository), only on a day something broke: one email
+// a day at most, well inside Resend's free 100 a day that the sign-in codes share.
+const OOPS_APPS = [['Dailies', 'DB'], ['Muster', 'MUSTER_DB'], ['Tally', 'TALLY_DB'], ['Pencil', 'PENCIL_DB']];
+const OOPS_SHOWN = 12;
+const oopsEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+async function oopsRead(env, since) {
+  const found = [];
+  for (const [app, binding] of OOPS_APPS) {
+    const db = env[binding];
+    if (!db) continue;
+    try {
+      const { results } = await db.prepare(
+        'SELECT side, platform, version, place, message, stack, count, first_at, last_at FROM oops WHERE last_at >= ? ORDER BY count DESC LIMIT ?'
+      ).bind(since, OOPS_SHOWN).all();
+      if (results.length) found.push({ app, rows: results });
+    } catch (e) { /* that app's table isn't there yet */ }
+  }
+  return found;
+}
+
+function oopsLetter(found, since) {
+  const total = found.reduce((n, a) => n + a.rows.length, 0);
+  const subject = `${total} error${total === 1 ? '' : 's'} in ${found.map(a => a.app).join(', ')}`;
+  const line = r => `${r.side === 'server' ? 'Server' : { ios: 'iPhone', android: 'Android', web: 'Website' }[r.platform] || r.platform}` +
+    `${r.version ? ' ' + r.version : ''}${r.place ? ', ' + r.place : ''}: ${r.count} time${r.count === 1 ? '' : 's'}${r.first_at >= since ? ', new' : ''}`;
+  const top = r => (r.stack.split('\n').find(l => /:\d+/.test(l)) || '').trim();
+  const text = found.map(a => `${a.app}\n` + a.rows.map(r => `- ${r.message}\n  ${line(r)}${top(r) ? '\n  ' + top(r) : ''}`).join('\n')).join('\n\n') +
+    '\n\nFrom the last 24 hours. Each app\'s server keeps its own list for 30 days (table oops).';
+  const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:20px;color:#17181B;font-size:14px">` +
+    found.map(a => `<h3 style="font-size:16px;margin:16px 0 8px">${a.app}</h3>` + a.rows.map(r =>
+      `<p style="margin:0 0 12px"><b>${oopsEsc(r.message)}</b><br><span style="color:#5F6168">${oopsEsc(line(r))}</span>` +
+      (top(r) ? `<br><code style="font-size:12px;color:#5F6168">${oopsEsc(top(r))}</code>` : '') + '</p>').join('')).join('') +
+    `<p style="color:#5F6168;font-size:12px;margin-top:20px">From the last 24 hours. Each app's server keeps its own list for 30 days (table oops).</p></div>`;
+  return { subject, text, html };
+}
+
+async function oopsMail(env, now) {
+  try {
+    if (!env.RESEND_API_KEY || !env.OOPS_TO) return;
+    const since = now - 24 * 3600000;
+    const found = await oopsRead(env, since);
+    if (!found.length) return;
+    const { subject, text, html } = oopsLetter(found, since);
+    const address = (/<([^>]+)>/.exec(env.MAIL_FROM || MAIL_FROM) || [])[1] || String(env.MAIL_FROM || MAIL_FROM).trim();
+    await (env.MAIL_FETCH || fetch)('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: `Telo One <${address}>`, to: [env.OOPS_TO], subject, text, html }),
+    });
+  } catch (e) { /* tomorrow's email will carry it */ }
+}

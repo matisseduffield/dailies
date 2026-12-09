@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="oops.js" data-to="https://dailies.teloone.au/api/oops"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <!-- ios:cut -->
@@ -894,6 +895,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   /* ios:cut */
   // The website's copy is stamped with its version when it is published.
   const WEB_VERSION = '__VERSION__';
+  if (!WEB_VERSION.startsWith('__')) try { localStorage.setItem('oops.v', WEB_VERSION); } catch (x) {}
   /* ios:end */
   function showVersion() {
     const v = appVersion/* ios:cut */ || (WEB_VERSION.startsWith('__') ? '' : WEB_VERSION)/* ios:end */;
@@ -977,6 +979,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       }
       if (m.type === 'info') {
         appVersion = m.version;
+        try { localStorage.setItem('oops.v', appVersion); } catch (x) {}   // for error reports (oops.js)
         /* ios:cut */
         selfUpdates = m.updates === true;
         /* ios:end */

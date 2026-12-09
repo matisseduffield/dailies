@@ -9,7 +9,7 @@ const WAIT = 3000;
 // Pages that opened from their copies: the network has just failed them, so their
 // own files use their copies without waiting. Never another tab, nor a new page.
 const stale = new Set();
-const SHELL = ['index.html', 'shared.css', 'clock.js', 'theme.js', 'today.js', 'groups.js', 'pwa.js','fonts/hanken-grotesk-latin.woff2'].map(at);
+const SHELL = ['index.html', 'oops.js', 'shared.css', 'clock.js', 'theme.js', 'today.js', 'groups.js', 'pwa.js','fonts/hanken-grotesk-latin.woff2'].map(at);
 
 // A kept page mustn't keep its time: a reading from days ago would hold the games
 // on that day (see clock.js), where no reading goes by the phone's clock.
