@@ -1,0 +1,13 @@
+<resources>
+    <!-- The home screen widgets (Widgets.kt): the app's own colours (web/shared.css), on a white card. -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_ink">#17181B</color>
+    <color name="widget_muted">#5F6168</color>
+    <color name="widget_accent">#2C53C4</color>
+    <color name="widget_pos">#1D7548</color>
+    <color name="widget_neg">#B0392D</color>
+    <color name="widget_fire">#F2611D</color>
+    <dimen name="widget_radius">24dp</dimen>
+    <string name="widget_small">Today\'s games and your run of days</string>
+    <string name="widget_wide">Today\'s games, with each one a tap away</string>
+</resources>

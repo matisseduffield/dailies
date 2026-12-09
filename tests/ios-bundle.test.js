@@ -115,12 +115,15 @@ test('the pages and the app say the same things to each other', () => {
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
   assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme', 'rate'].sort());
+  // The home screen widget's news goes to App.swift, which keeps it for the widget.
+  assert.match(read(out, 'clock.js'), /JSON\.stringify\(\{ type: 'widget', \.\.\.state \}\)/);
+  assert.match(app, /type == "widget", WidgetState\.save\(msg\)/);
   // What the shell tells a page, the copy listens for.
   // SignIn.swift answers Continue with Apple or Google, through the shell.
   const told = new Set([...(shell + read(ROOT, 'ios/Shell/SignIn.swift')).matchAll(/"type": "(\w+)"/g)].map(m => m[1]));
   assert.deepEqual([...told].sort(), ['info', 'noMail', 'notifications', 'signIn']);
   for (const type of told) assert.ok(read(out, 'index.html').includes(`m.type === '${type}'`), type);
-  for (const gone of ['updates', 'platform', 'androidplatform', 'appassets', 'openURLContexts', 'isAppPath', 'onMessage', 'webmanifest', 'wasm', 'UniformTypeIdentifiers']) {
+  for (const gone of ['updates', 'platform', 'androidplatform', 'appassets', 'isAppPath', 'onMessage', 'webmanifest', 'wasm', 'UniformTypeIdentifiers']) {
     assert.ok(!shell.includes(gone) && !app.includes(gone), gone);
   }
 });

@@ -14,6 +14,13 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array><string>35F9.1</string></array>
 		</dict>
+		<dict>
+			<!-- The home screen widget's copy of today's games, in the app group it shares with the app. -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array><string>1C8F.1</string></array>
+		</dict>
 	</array>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<!-- Groups: the name you choose, how each game went, a group's name, and your member id.

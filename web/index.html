@@ -738,7 +738,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   </div>
 </dialog>
 
-<script src="clock.js?v=5"></script>
+<script src="clock.js?v=6"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=2"></script>
 <script src="account.js?v=5"></script>
@@ -823,6 +823,9 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('shareAll').disabled = !done;
     drawDays(now, done);
     sendResults();
+    // The home screen widget shows the games in this order (clock.js).
+    store.set('widgetGames', GAMES.map(g => [g.id, g.name]));
+    /* ios:cut */ if (window.ladderWidget) /* ios:end */ ladderWidget();
   }
   // The record beside the day: the last week, a dot each.
   const DAYS = 7;

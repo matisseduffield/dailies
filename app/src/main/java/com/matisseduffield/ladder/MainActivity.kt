@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private val updates = AppUpdates(this, ::send)
     private var page: JavaScriptReplyProxy? = null
     private var pageWantsBack = false
+    // A game tapped on the wide widget: the hub opens first, then the game, so Back goes to the hub.
+    private var widgetGame: String? = null
 
     // With the bridge, Back is only intercepted while there's somewhere to go
     // back to (a game's "back" message, or the hub behind a game), so the
@@ -137,7 +139,10 @@ class MainActivity : ComponentActivity() {
                 // The hub is the bottom of the stack, however it was reached
                 // (an invite link opens it as ?join=<code>), so Back there leaves the app.
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (url.substringBefore('?') == START_URL) view.clearHistory()
+                    if (url.substringBefore('?') == START_URL) {
+                        view.clearHistory()
+                        widgetGame?.let { widgetGame = null; view.loadUrl("$APP_ORIGIN/assets/$it/index.html") }
+                    }
                     updateBack()
                 }
 
@@ -201,7 +206,9 @@ class MainActivity : ComponentActivity() {
         // An invite link that opened the app opens the hub, which offers to join;
         // the link was taken then, so a rebuild doesn't take it again.
         val linked = if (savedInstanceState == null) joinQuery(intent) else null
+        widgetGame = if (savedInstanceState == null) Widgets.gameIn(intent) else null
         if (linked != null) web.loadUrl(START_URL + linked)
+        else if (widgetGame != null) web.loadUrl(START_URL)
         else if (savedInstanceState?.let { web.restoreState(it) } == null) web.loadUrl(START_URL)
 
         updates.start(firstCreate = savedInstanceState == null)
@@ -240,6 +247,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         joinQuery(intent)?.let { web.loadUrl(START_URL + it) }
+        Widgets.gameIn(intent)?.let { widgetGame = it; web.loadUrl(START_URL) }
     }
 
     /**
@@ -320,6 +328,7 @@ class MainActivity : ComponentActivity() {
                 send(JSONObject().put("type", "notifications").put("allowed", Reminders.allowed(this)))
             }
             "notify" -> Reminders.replace(this, msg.optJSONArray("items") ?: org.json.JSONArray())
+            "widget" -> Widgets.save(this, msg)
             "openSettings" -> runCatching {
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             }

@@ -1,9 +1,10 @@
+Home screen widgets:
+- See today's games at a glance: what's left, how many you've played, and your streak.
+- Small and medium sizes. On the medium one, tap a game to open it.
+
 Optional accounts:
 - Sign in with Apple, Google or a code sent to your email to keep your streaks, stats and groups, and pick up on a new phone.
 - Signing in is optional. Dailies works just the same without it.
-- You can sign out or delete your account at any time from Settings.
 
 New Settings page:
-- Light, Dark or System appearance.
-- Daily reminder at a time you choose.
-- Turn vibration and the Cluey timer on or off.
+- Light, Dark or System appearance, a daily reminder at a time you choose, and vibration and Cluey timer switches.

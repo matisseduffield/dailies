@@ -28,6 +28,10 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     var scripts: [String] = []
     /// Answers a page needs before it can carry on: `prompt('shell:<what>')`.
     var answer: (String) -> String? = { _ in nil }
+    /// A message from a page that the shell itself doesn't handle.
+    var other: (String, [String: Any]) -> Void = { _, _ in }
+    /// A page to open once the one opening has loaded, so it has that one behind it.
+    private var then: String?
 
     private var first: String?
     private let tick = UISelectionFeedbackGenerator()
@@ -48,6 +52,18 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     /// Opens a page of the app, now or as the first page if nothing is up yet.
     func show(_ path: String) {
         if isViewLoaded { web.load(URLRequest(url: url(path))) } else { first = path }
+    }
+
+    /// Opens a page, then another once it has loaded: a game with the home screen behind it.
+    func show(_ path: String, then next: String) {
+        then = next
+        show(path)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let next = then else { return }
+        then = nil
+        web.load(URLRequest(url: url(next)))
     }
 
     // MARK: Screen
@@ -207,7 +223,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         case "copy":
             if let text = msg["text"] as? String, !text.isEmpty, text.count <= 200 { UIPasteboard.general.string = text }
         default:
-            break
+            other(type, msg)
         }
     }
 
@@ -400,6 +416,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         // Opened by a group's invite link (Universal Links): the app wasn't running.
         if let link = connectionOptions.userActivities.first(where: { $0.activityType == NSUserActivityTypeBrowsingWeb })?.webpageURL { App.opened(link: link) }
+        // Opened from the home screen widget.
+        if let link = connectionOptions.urlContexts.first?.url { App.opened(link: link) }
+    }
+
+    // The home screen widget tapped while the app was running.
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        if let link = contexts.first?.url { App.opened(link: link) }
     }
 
     // A group's invite link opened while the app was running, in front or behind.
