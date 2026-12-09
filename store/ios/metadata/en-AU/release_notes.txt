@@ -6,6 +6,9 @@ Optional accounts:
 - Sign in with Apple, Google or a code sent to your email to keep your streaks, stats and groups, and pick up on a new phone.
 - Signing in is optional. Dailies works just the same without it.
 
+Groups:
+- A cleaner Groups list: each group shows your score, where everyone stands and today's games at a glance.
+
 New Settings page:
 - Light, Dark or System appearance, a daily reminder at a time you choose, and vibration and Cluey timer switches.
 

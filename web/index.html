@@ -242,26 +242,25 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 .gs-mark svg { display: block; width: 96px; height: 96px; }
 .sheet-body .gs-title { font-size: 2rem; font-weight: 500; line-height: 1.2; letter-spacing: -.02em; }
 .sheet-body .gs-line { max-width: 300px; font-size: 1.0625rem; line-height: 1.45; color: var(--muted); }
-.sheet-body .gs-key { padding: 0 6px; font-size: .8125rem; line-height: 1.4; color: var(--muted); }
 /* A group this phone is no longer in, said once */
 .gs-lost { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 18px; background: var(--surface); border-radius: 18px; }
 .sheet-body .gs-lost p { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.4; }
 .gs-lost .icon-btn { flex: none; background: none; box-shadow: none; }
 .gs-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.gcard { display: grid; gap: 4px; width: 100%; margin: 0; padding: 18px 20px 18px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
+.gcard { display: grid; gap: 14px; width: 100%; margin: 0; padding: 18px 16px 20px 20px; background: var(--surface); border: 0; border-radius: 24px; color: var(--ink); text-align: left; }
 .gcard:active { background: var(--key); }
 @media (hover: hover) { .gcard:hover { background: var(--key); } }
-.gc-name { min-width: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gc-stand { font-size: .9375rem; line-height: 1.35; color: var(--muted); }
-.gc-stand b { margin-right: 6px; font-weight: 600; color: var(--accent); }
-.gc-games { container-type: inline-size; min-width: 0; margin-top: 10px; }
-.gc-games > span { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); justify-content: space-between; gap: 8px 4px; }
-@container (max-width: 259px) { .gc-games > span { grid-template-columns: repeat(5, minmax(0, 34px)); justify-content: start; gap: 8px 14px; } }
-.gcg { display: grid; justify-items: center; gap: 3px; }
-.gcg svg { display: block; width: 100%; height: auto; }
-.gcg.none svg { opacity: .2; filter: grayscale(1); }
-.gcg small { min-height: 1.2em; font-size: .75rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
-.gc-lead { margin-top: 8px; font-size: .9375rem; line-height: 1.35; }
+.gc-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gc-top .who { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.gc-top .nm { min-width: 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-top .pts { flex: none; font-size: 1.375rem; font-weight: 600; color: var(--accent); }
+.gc-crown { flex: none; align-self: center; width: 20px; height: 20px; color: var(--clean); }
+.gc-crown svg { display: block; width: 100%; height: 100%; }
+.gc-bars { flex: none; display: flex; align-items: flex-end; gap: 3px; height: 26px; }
+.gc-bars i { display: block; width: 6px; border-radius: 3px; background: var(--muted); opacity: .45; }
+.gc-bars i.out { opacity: .2; }
+.gc-bars i.me { background: var(--accent); opacity: 1; }
+.gc-go { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
 .gs-foot { display: grid; justify-items: center; gap: 2px; margin-top: auto; padding: 16px 0 max(14px, env(safe-area-inset-bottom, 0px)); }
 .gs-foot .btn { width: 100%; }
 .gs-link { min-height: 44px; padding: 0 16px; background: none; border: 0; color: var(--accent); font-size: .9375rem; font-weight: 500; }
@@ -1564,35 +1563,39 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       if (gsheet.open && gs.view === 'list') drawGroups();
     });
   }
-  // A group as a card, the whole of it the way in: its name, where you stand today, what the
-  // group has played today (from the board already read, counted here), and who leads.
+  // A group as a card, the whole of it the way in, drawn the way the group screen is: the
+  // group's name with your points today close behind (a crown when you lead), the group's day
+  // as small bars a person (best first, yours in the accent), and the ten games' icons in
+  // colour where anyone in the group has finished them today. No words beyond the name.
   function groupCard(g) {
     const b = el('button', 'gcard'), rows = G.dayBoard(boardOf(g), g.me.id, todayKey(), G.hiddenIds());
     b.type = 'button';
     b.dataset.act = 'open:' + g.id;
-    const me = rows.find(r => r.me), line = G.todayLine(rows), anyone = rows.some(r => r.played);
-    const stand = el('span', 'gc-stand');
-    if (me && me.played) stand.append(el('b', '', pointsWord(me.points)), line[0].toLowerCase() + line.slice(1));
-    else stand.append(line);
-    const games = el('span', 'gc-games'), grid = el('span');
-    games.setAttribute('aria-hidden', 'true');
-    const counts = GAMES.map(game => rows.filter(r => r.results[game.id]).length);
-    GAMES.forEach((game, i) => {
-      const one = el('span', counts[i] ? 'gcg' : 'gcg none');
-      one.innerHTML = iconOf(game);
-      one.append(el('small', '', counts[i] ? counts[i] : ''));
-      grid.append(one);
-    });
-    games.append(grid);
-    const best = anyone ? rows.filter(r => r.points === rows[0].points && r.played) : [];
-    const leaders = best.map(r => (r.me ? 'You' : r.name));
-    const lead = !anyone ? 'Nobody has played yet today' : `${leaders.length > 2 ? `${leaders.slice(0, 2).join(', ')} and ${leaders.length - 2} more` : leaders.join(' and ')} ${leaders.length > 1 || best[0].me ? 'lead' : 'leads'} on ${rows[0].points}`;
-    b.append(el('span', 'gc-name', g.name), ...(anyone ? [stand] : []), games, el('span', 'gc-lead', lead));
-    // Said as one sentence
-    const played = GAMES.filter((game, i) => counts[i]).length;
-    b.setAttribute('aria-label', anyone ? `${g.name}. ${me && me.played ? `${pointsWord(me.points)}, ${line}` : line}. ${played} of ${GAMES.length} games played in the group today. ${lead}.` : `${g.name}. ${lead}.`);
+    const me = rows.find(r => r.me), played = !!(me && me.played), line = G.todayLine(rows);
+    const lead = played && me.points === rows[0].points;
+    const top = el('span', 'gc-top'), who = el('span', 'who');
+    who.append(el('span', 'nm', g.name));
+    if (played) who.append(el('span', 'pts', me.points));
+    if (lead) { const c = el('span', 'gc-crown'); c.innerHTML = CROWN; who.append(c); }
+    const go = el('span', 'gc-go');
+    go.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg>';
+    const bars = el('span', 'gc-bars'), most = Math.max(1, rows[0] ? rows[0].points : 0);
+    bars.setAttribute('aria-hidden', 'true');
+    for (const r of rows.slice(0, 12)) {
+      const i = el('i', r.me ? 'me' : r.played ? '' : 'out');
+      i.style.height = `${r.played ? Math.max(14, Math.round(100 * r.points / most)) : 14}%`;
+      bars.append(i);
+    }
+    top.append(who, bars, go);
+    // The group's day: a game in colour once anyone has finished it
+    const any = {};
+    for (const game of GAMES) if (rows.some(r => r.results[game.id])) any[game.id] = { g: 1 };
+    b.append(top, gameIcons(any));
+    // Said as one sentence, as the pictures can't be
+    b.setAttribute('aria-label', played ? `${g.name}. ${pointsWord(me.points)}, ${line}.` : `${g.name}. ${line}.`);
     return b;
   }
+  const CROWN = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 6.5 6.6 9.4 10 4l3.4 5.4L17 6.5l-1.4 8.5H4.4L3 6.5Z"/></svg>';
   // Start, and a code: at the foot, or one plain line once there are as many groups as there can be.
   function groupsFoot(count) {
     const foot = el('div', 'gs-foot');
@@ -1650,7 +1653,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
         const mine = el('nav', 'gs-cards');
         mine.setAttribute('aria-label', 'Your groups');
         mine.append(...groups.map(groupCard));
-        parts.push(mine, el('p', 'gs-key', 'The number under a game is how many in the group have finished it today.'));
+        parts.push(mine);
       }
       parts.push(groupsFoot(groups.length));
       body.replaceChildren(...parts);
