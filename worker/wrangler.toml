@@ -25,6 +25,24 @@ database_name = "dailies"
 database_id = "773d6130-061a-430f-adf6-c0fbe6ef3901"
 migrations_dir = "migrations"
 
+# The other apps' databases, only so the nightly run can read their error reports (table oops) and send the
+# day's email (worker.js, "Error reports"). Nothing else in them is read, and nothing is written.
+# OOPS_TO, the address the email goes to, is a Worker secret.
+[[d1_databases]]
+binding = "MUSTER_DB"
+database_name = "muster"
+database_id = "c8b685fe-93de-464b-9978-a15e60c3b89e"
+
+[[d1_databases]]
+binding = "TALLY_DB"
+database_name = "tally"
+database_id = "df5bded5-4b92-43b8-aedd-2f169c1997a2"
+
+[[d1_databases]]
+binding = "PENCIL_DB"
+database_name = "pencil"
+database_id = "10daa188-869f-4ebc-933e-aa1be58ca094"
+
 # Workers Logs stay off, as the privacy policy says: a deploy from this file can't switch them on.
 [observability]
 enabled = false

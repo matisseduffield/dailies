@@ -8,3 +8,6 @@ Optional accounts:
 
 New Settings page:
 - Light, Dark or System appearance, a daily reminder at a time you choose, and vibration and Cluey timer switches.
+
+Fixes:
+- Dailies now lets us know when something goes wrong in the app, so we can fix it sooner. The report never includes your games, names or anything you type. The privacy policy has the details.
