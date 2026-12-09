@@ -126,9 +126,10 @@ test('with three groups, an invite link says what to do', () => {
   assert.match(page(), /else if \(groups\.length >= G\.MAX_GROUPS\) parts\.push\(el\('p', 'gs-wait', `Leave a group to join \$\{f\.name\}\.`\)\);/);
 });
 
-test('what the numbers on a group card mean is said once, and nothing left of the old styles', () => {
+test('a group card is pictures, not words: no key line, no lead line, and nothing left of the old styles', () => {
   const p = page();
-  assert.equal((p.match(/how many in the group have finished it today/g) || []).length, 1);
+  assert.doesNotMatch(p, /how many in the group have finished it today|gs-key|gc-lead|gc-stand|gcg/);
+  assert.match(p, /b\.append\(top, gameIcons\(any\)\)/);
   assert.doesNotMatch(p, /\.pic \.note|agree-links/);
   assert.equal((p.match(/^\.gp-tabs \{/gm) || []).length, 1);
   assert.equal((p.match(/^\.brow \.nm \{/gm) || []).length, 1);
