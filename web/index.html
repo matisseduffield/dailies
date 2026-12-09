@@ -822,10 +822,32 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('progress').replaceChildren(el('b', '', all ? 'All done' : `${done} of ${GAMES.length}`), all ? '' : ' played');
     $('shareAll').disabled = !done;
     drawDays(now, done);
+    maybeReview(now, done);
     sendResults();
     // The home screen widget shows the games in this order (clock.js).
     store.set('widgetGames', GAMES.map(g => [g.id, g.name]));
     /* ios:cut */ if (window.ladderWidget) /* ios:end */ ladderWidget();
+  }
+  // A store review is asked for once Dailies is in real use: games finished on five
+  // different days, the first a week or more ago, and only just after a game is
+  // finished today, back on the home screen with nothing open over it. At most
+  // once in four months (the app keeps to that too; the stores add their own
+  // limits). It is the store's own sheet, with nothing offered for a review.
+  function maybeReview(now, done) {
+    /* ios:cut */
+    if (!app) return;
+    /* ios:end */
+    const key = dayKey(now), last = store.get('reviewSeen') || {};
+    store.set('reviewSeen', { day: key, done });
+    if (!done || (last.day === key && last.done >= done)) return;
+    const log = store.get('days') || {}, days = Object.keys(log).filter(k => log[k] > 0).sort();
+    const asked = +store.get('reviewAsked') || 0, DAY = 864e5;
+    if (days.length < 5 || days[0] > dayKeys(key, 8)[0] || Date.now() - asked < 120 * DAY) return;
+    setTimeout(() => {
+      if (document.hidden || document.querySelector('dialog[open]')) return;
+      store.set('reviewAsked', Date.now());
+      toApp({ type: 'review' });
+    }, 1500);
   }
   // The record beside the day: the last week, a dot each.
   const DAYS = 7;

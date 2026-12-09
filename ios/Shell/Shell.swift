@@ -207,6 +207,9 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             Notices.replace(msg["items"] as? [[String: Any]] ?? [])
         case "rate":
             if let review = URL(string: "https://apps.apple.com/app/id6833403020?action=write-review") { UIApplication.shared.open(review) }
+        case "review":
+            // The page has seen real use: the App Store's own review sheet, if iOS shows it.
+            StoreReview.ask(from: self)
         case "openSettings":
             if let settings = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(settings) }
         case "signIn":

@@ -114,7 +114,7 @@ test('the pages and the app say the same things to each other', () => {
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
   assert.deepEqual([...sent].sort(), [...handled].sort());
-  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme', 'rate'].sort());
+  assert.deepEqual([...handled].sort(), ['askNotifications', 'back', 'haptic', 'hello', 'notify', 'openSettings', 'share', 'copy', 'signIn', 'theme', 'rate', 'review'].sort());
   // The home screen widget's news goes to App.swift, which keeps it for the widget.
   assert.match(read(out, 'clock.js'), /JSON\.stringify\(\{ type: 'widget', \.\.\.state \}\)/);
   assert.match(app, /type == "widget", WidgetState\.save\(msg\)/);
