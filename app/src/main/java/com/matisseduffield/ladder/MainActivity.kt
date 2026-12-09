@@ -333,6 +333,8 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             }
             "theme" -> showBars(msg.optString("mode"))
+            // The page has seen real use: Google Play's own review sheet, if Play shows it.
+            "review" -> StoreReview.ask(this)
             "checkUpdate" -> updates.checkNow()
             "installUpdate" -> updates.installPending()
         }

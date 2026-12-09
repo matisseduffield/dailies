@@ -100,6 +100,8 @@ dependencies {
     implementation(libs.googleid)
     // Play builds: asks Google Play whether a newer version is out (the prompt then opens the Play page).
     "playImplementation"(libs.play.app.update)
+    // Google Play's own review sheet, asked for by the page once Dailies is in real use (StoreReview.kt).
+    implementation(libs.play.review)
     // Play's update library asks for an old Fragment, which breaks activity results.
     "playImplementation"(libs.androidx.fragment)
 }
