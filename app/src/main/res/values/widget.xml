@@ -8,6 +8,6 @@
     <color name="widget_neg">#B0392D</color>
     <color name="widget_fire">#F2611D</color>
     <dimen name="widget_radius">24dp</dimen>
-    <string name="widget_small">Today\'s games and your run of days</string>
+    <string name="widget_small">Today\'s games and your streak</string>
     <string name="widget_wide">Today\'s games, with each one a tap away</string>
 </resources>
