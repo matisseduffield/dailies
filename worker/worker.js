@@ -4,7 +4,7 @@
 //   GET  /, /slugle/, ...      the pages, served from the public dailies-releases
 //                              repo, where every release publishes web/
 //   GET  /slugle, ...          on to /slugle/ (the short link a share carries)
-//   GET  /app                  the latest Android app (a redirect to the APK)
+//   GET  /app                  the app's store page (App Store on an iPhone or iPad, else Google Play)
 //   GET  /now                  the time, and the time zone of the connection
 //   GET  /g/CODE               a group's invite link: on to the home page, which offers to join
 //   GET  /.well-known/...      so the apps open invite links themselves
@@ -21,7 +21,10 @@
 // docs/groups-server.md). One file, as it is deployed without bundling.
 
 const WEB = 'https://raw.githubusercontent.com/matisseduffield/dailies-releases/main/web/';
-const APK = 'https://raw.githubusercontent.com/matisseduffield/dailies-releases/main/Dailies.apk';
+// The app comes only from the stores; old links to /app go to its store page.
+const APP_STORE = 'https://apps.apple.com/app/id6833403020';
+const PLAY = 'https://play.google.com/store/apps/details?id=com.matisseduffield.ladder';
+const storePage = request => (/iPhone|iPad|iPod/.test(request.headers?.get?.('User-Agent') || '') ? APP_STORE : PLAY);
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8', json: 'application/json', png: 'image/png' };
 const HEADERS = { 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 
@@ -69,7 +72,7 @@ export default {
     if (url.pathname === '/api/oops' && request.method === 'POST') return oopsReport(request, env);
     if (url.pathname.startsWith('/api/')) return groupsApi(request, env, url, ctx);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: HEADERS });
-    if (url.pathname === '/app') return new Response(null, { status: 302, headers: { Location: APK, 'Cache-Control': 'no-store', ...HEADERS } });
+    if (url.pathname === '/app') return new Response(null, { status: 302, headers: { Location: storePage(request), 'Cache-Control': 'no-store', ...HEADERS } });
     if (url.pathname === '/now') return new Response(reading(request), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...HEADERS } });
     // The old addresses (the slugle and ladder Workers, and workers.dev) send a page on to the
     // site, where Groups can reach its server. Only pages: /now, /app, /.well-known, /api and

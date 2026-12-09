@@ -16,6 +16,7 @@ enum App {
 
     static func launched() {
         Clock.check { Shell.current?.run(Page.retake) }
+        StoreUpdate.watch()
         #if DEBUG
         WidgetShots.runIfAsked()
         #endif

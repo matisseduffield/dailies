@@ -862,7 +862,7 @@ test('the old addresses send pages on to the site, and keep answering everything
     }
     // As before: the clock the apps read, the APK link, the link files, the API, and every file a page loads.
     assert.equal((await get(host, '/now')).status, 200);
-    assert.ok((await get(host, '/app')).headers.get('Location').endsWith('/Dailies.apk'));
+    assert.ok((await get(host, '/app')).headers.get('Location').startsWith('https://play.google.com/'));
     assert.equal((await get(host, '/.well-known/apple-app-site-association')).status, 200);
     for (const p of ['/shared.css', '/clock.js?v=4', '/sw.js', '/manifest.json', '/slugle/words.js', '/fonts/hanken-grotesk-latin.woff2', '/icons/icon-192.png']) assert.equal((await get(host, p)).status, 200, `${host}${p}`);
     assert.equal((await worker.fetch(new Request(`https://${host}/api/codes/BXMT`), {})).status, 503);
