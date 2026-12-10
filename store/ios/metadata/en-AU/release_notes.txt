@@ -1,17 +1,2 @@
-Home screen widgets:
-- See today's games at a glance: what's left, how many you've played, and your streak.
-- Small and medium sizes. On the medium one, tap a game to open it.
-
-Optional accounts:
-- Sign in with Apple, Google or a code sent to your email to keep your streaks, stats and groups, and pick up on a new phone.
-- Signing in is optional. Dailies works just the same without it.
-
-Groups:
-- A cleaner Groups list: each group shows your score, where everyone stands and today's games at a glance.
-
-New Settings page:
-- Light, Dark or System appearance, a daily reminder at a time you choose, and vibration and Cluey timer switches.
-
 Fixes:
-- When a new version of Dailies is out, the app tells you and opens the App Store to update.
-- Dailies now lets us know when something goes wrong in the app, so we can fix it sooner. The report never includes your games, names or anything you type. The privacy policy has the details.
+- Signing in on a phone that already has groups now brings back your saved groups and stats properly.
