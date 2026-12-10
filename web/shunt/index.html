@@ -219,7 +219,7 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Slide the cars and trucks aside until the yellow car, the one with the arrows, can leave through the gap in the wall.</p>
+    <p>Slide the cars and trucks aside to get the yellow car out.</p>
     <div class="example">
       <svg width="170" height="116" viewBox="0 0 170 116" role="img" aria-label="A blue car stands between the yellow car and the gap. Slid down, it leaves the way clear.">
         <rect x="3.5" y="3.5" width="147" height="109" rx="13" fill="var(--tray)" stroke="var(--wall)" stroke-width="7"/>
@@ -241,11 +241,10 @@
       <span>Slide the blue car down to clear the way</span>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Drag a car or truck along its length. It goes as far as the way is clear, and a slide of any length is one move.</p></div>
-      <div class="rule"><span class="n">2</span><p><b>Par</b> is the fewest moves it can possibly be done in. Take as many as you need: the closer to par, the better.</p></div>
-      <div class="rule"><span class="n">3</span><p><b>Undo</b> and <b>Restart</b> put cars and trucks back, but a move made stays spent.</p></div>
+      <div class="rule"><span class="n">1</span><p>Drag along its length. Any slide is one move.</p></div>
+      <div class="rule"><span class="n">2</span><p><b>Par</b> is the fewest moves possible. Get close.</p></div>
+      <div class="rule"><span class="n">3</span><p><b>Undo</b> and <b>Restart</b> don’t give moves back.</p></div>
     </div>
-    <p class="muted">Par climbs through the week, from 18 on Monday to 30 or more on Sunday.</p>
     <button class="mode-row" id="hardBtn" type="button" role="switch" aria-checked="false">
       <span><b>Hard mode</b><small id="hardNote"></small></span>
       <span class="switch" aria-hidden="true"></span>
@@ -559,8 +558,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s puzzle is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

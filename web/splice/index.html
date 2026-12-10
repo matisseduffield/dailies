@@ -166,7 +166,7 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Put the words in place so that every word and the one under it make a word or a familiar phrase.</p>
+    <p>Each word and the one below it make a word or phrase.</p>
     <div class="example" aria-label="Fire over work and alarm makes firework and fire alarm">
       <b>FIRE</b>
       <svg width="188" height="18" viewBox="0 0 188 18" aria-hidden="true"><path d="M94 0C94 10 42 8 42 18M94 0C94 10 146 8 146 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -174,11 +174,10 @@
       <span>makes firework and fire alarm</span>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Tap two words to swap them. Sure of a pair? Tap the branch between them to mark it amber and they move together; tap it again to let go.</p></div>
-      <div class="rule"><span class="n">2</span><p>When you think the tree is right, <b>Check</b>. A link turns green when both its words are where they belong, and green words stay put.</p></div>
-      <div class="rule"><span class="n">3</span><p>There’s only one way to finish each tree.</p></div>
+      <div class="rule"><span class="n">1</span><p>Tap two words to swap them. Tap a branch to lock a pair together.</p></div>
+      <div class="rule"><span class="n">2</span><p><b>Check</b> turns right links green. Green words stay put.</p></div>
+      <div class="rule"><span class="n">3</span><p>Each tree has one answer.</p></div>
     </div>
-    <p class="muted">Four checks Monday to Thursday, and three from Friday, when the trees are biggest.</p>
   </div>
 </dialog>
 
@@ -424,8 +423,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s puzzle is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

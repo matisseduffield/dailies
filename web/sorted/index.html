@@ -168,15 +168,15 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     </button>
   </div>
   <div class="sheet-body">
-    <p>Sixteen words hide four groups of four: tap four that belong together and press <b>Check</b>.</p>
+    <p>Find four groups of four. Tap four words, then <b>Check</b>.</p>
     <div class="example scale" aria-hidden="true">
       <div class="scale-bars"><i></i><i></i><i></i><i></i></div>
       <div class="scale-ends"><span>Easiest group</span><span>Trickiest</span></div>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>A right group is set aside. A wrong one costs one of your four mistakes.</p></div>
-      <div class="rule"><span class="n">2</span><p><b>Three of those go together</b> means one of your four is the odd one out.</p></div>
-      <div class="rule"><span class="n">3</span><p>Plenty of words seem to fit two groups, but only one way works for all sixteen.</p></div>
+      <div class="rule"><span class="n">1</span><p>A wrong group costs one of four mistakes.</p></div>
+      <div class="rule"><span class="n">2</span><p><b>Three of those go together</b> means one word is wrong.</p></div>
+      <div class="rule"><span class="n">3</span><p>Some words fit two groups. Only one way fits all sixteen.</p></div>
     </div>
   </div>
 </dialog>
@@ -344,8 +344,9 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
   function tickNext() {
     if (!play.done) return;
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    $('resFoot').replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    $('resFoot').replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

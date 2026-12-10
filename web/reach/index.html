@@ -237,14 +237,13 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Make the target from the six numbers, using as many of them as you need.</p>
+    <p>Make the target from the six numbers.</p>
     <div class="example"><span>Tap <b>7</b>, <b>+</b>, <b>6</b> and you have a <b>13</b> to use next.</span></div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Tap a number, an operator and a second number, and the answer takes their place. Tap the two in either order: the bigger goes first.</p></div>
-      <div class="rule"><span class="n">2</span><p>Numbers stay whole and above zero, so 7 ÷ 2 and 5 − 5 won’t work.</p></div>
-      <div class="rule"><span class="n">3</span><p><b>Par</b> is the fewest moves it can possibly be done in, so it can be matched but never beaten.</p></div>
+      <div class="rule"><span class="n">1</span><p>Tap a number, an operator and another number. The answer takes their place.</p></div>
+      <div class="rule"><span class="n">2</span><p>Numbers stay whole and above zero.</p></div>
+      <div class="rule"><span class="n">3</span><p><b>Par</b> is the fewest moves possible.</p></div>
     </div>
-    <p class="muted">Par is 3 on Monday and Tuesday, then 4, and the weekend has the fewest ways to match it.</p>
   </div>
 </dialog>
 
@@ -441,8 +440,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s puzzle is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

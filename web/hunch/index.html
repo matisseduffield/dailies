@@ -136,14 +136,14 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>A five-letter word is hidden, and you have six tries at it. Enter any real word and its letters are marked.</p>
+    <p>Guess the hidden five-letter word in six tries.</p>
     <div class="example">
       <div class="row" role="img" aria-label="Example: TIGER when the word is RIVET. T elsewhere, I in place, G not in the word, E in place, R elsewhere"><span class="tile near">t</span><span class="tile hit">i</span><span class="tile miss">g</span><span class="tile hit">e</span><span class="tile near">r</span></div>
       <p class="example-cap">TIGER, when the word is RIVET</p>
     </div>
     <div class="rules">
       <div class="rule"><span class="n">1</span><p><b>Filled</b> letters are where they belong.</p></div>
-      <div class="rule"><span class="n">2</span><p><b>Ringed</b> letters are in the word, in another place.</p></div>
+      <div class="rule"><span class="n">2</span><p><b>Ringed</b> letters are in the word, elsewhere.</p></div>
       <div class="rule"><span class="n">3</span><p><b>Faded</b> letters aren’t in it at all.</p></div>
     </div>
     <button class="mode-row" id="hardBtn" type="button" role="switch" aria-checked="false">
@@ -339,8 +339,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s word is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('word', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('word', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {
