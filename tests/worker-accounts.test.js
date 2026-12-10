@@ -71,7 +71,7 @@ async function setup() {
 }
 
 test('email: a code by email, then signed in; saving and reading back', { skip }, async () => {
-  const { call, mail, codeOf } = await setup();
+  const { call, mail, codeOf, env } = await setup();
   assert.equal((await call('POST', '/email', { body: { email: 'not an email' } })).status, 400);
   assert.equal((await call('POST', '/email', { body: { email: ' Someone@Example.com ' } })).status, 200);
   assert.equal(mail.length, 1);
@@ -92,6 +92,12 @@ test('email: a code by email, then signed in; saving and reading back', { skip }
   const data = { 'hub.days': '{"a":1}', 'groups.list': '[]' };
   assert.equal((await call('PUT', '/data/dailies', { token, body: { data } })).status, 200);
   assert.deepEqual((await call('GET', '/data/dailies', { token })).body.data, data);
+  // The same copy again writes nothing (its time stays), and saves keep no rate counter.
+  const before = (await call('GET', '/data/dailies', { token })).body.updated;
+  await new Promise(r => setTimeout(r, 5));
+  assert.equal((await call('PUT', '/data/dailies', { token, body: { data } })).body.same, true);
+  assert.equal((await call('GET', '/data/dailies', { token })).body.updated, before);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM counts WHERE kind = 'save'").get().n, 0);
   assert.equal((await call('PUT', '/data/dailies', { token, body: { data: { a: 1 } } })).status, 400);
   assert.equal((await call('GET', '/data/nope', { token })).status, 404);
   assert.equal((await call('GET', '/data/dailies')).status, 401);
