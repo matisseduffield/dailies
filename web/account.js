@@ -50,7 +50,7 @@
   function restore(data) {
     if (!data || typeof data !== 'object') return 0;
     let n = 0;
-    for (const [k, v] of Object.entries(data)) {
+    for (let [k, v] of Object.entries(data)) {
       if (SKIP.test(k) || typeof v !== 'string') continue;
       let here = null;
       try { here = localStorage.getItem(k); } catch {}
