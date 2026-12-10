@@ -39,6 +39,6 @@ test('the page draws seven cells, says each row as one sentence and the rule onc
   assert.match(page, /const body = today \? gameIcons\(r\.results\) : weekCells\(r\);/);
   assert.match(page, /: \$\{weekWords\(r\)\}`/);
   assert.match(page, /'MTWTFSS'/);
-  assert.match(page, /In the week, gold marks the best score of each day\./);
+  assert.match(page, /In the week, gold marks each day’s best\./);
   assert.doesNotMatch(page, /weekRace|race-bar/);
 });

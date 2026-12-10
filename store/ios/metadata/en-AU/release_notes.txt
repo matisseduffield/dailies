@@ -1,2 +1,4 @@
-Fixes:
-- Signing in on a phone that already has groups now brings back your saved groups and stats properly.
+Tidier help:
+- Shorter, simpler How to play in every game.
+- The result card no longer shows a 0 day streak.
+- Shorter group scoring help.

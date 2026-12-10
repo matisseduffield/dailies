@@ -227,20 +227,19 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Put each event in its place on the timeline, without seeing its year.</p>
+    <p>Put each event in its place on the timeline.</p>
     <div class="example">
       <div class="mini"><b>1876</b><span>Alexander Graham Bell patents the telephone</span></div>
       <div class="mini card">Alexander Bain patents a fax machine</div>
-      <span>Before or after the telephone? Tap <b>Later</b> and you lose a life, because the fax came first:</span>
+      <span>Before or after the telephone? <b>Later</b> loses a life:</span>
       <div class="mini wrong"><b>1843</b><span>Alexander Bain patents a fax machine</span></div>
       <div class="mini"><b>1876</b><span>Alexander Graham Bell patents the telephone</span></div>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Tap a gap, or drag the card there. Its year shows once it’s placed.</p></div>
-      <div class="rule"><span class="n">2</span><p>A wrong card costs a life, then slides to its true place and stays there to help you.</p></div>
-      <div class="rule"><span class="n">3</span><p>It’s over when every card is placed or your three lives are gone. Your score is the cards you got right and the lives you kept.</p></div>
+      <div class="rule"><span class="n">1</span><p>Tap a gap, or drag the card there.</p></div>
+      <div class="rule"><span class="n">2</span><p>A wrong card costs a life, then moves to its true place.</p></div>
+      <div class="rule"><span class="n">3</span><p>You have three lives. Score is cards right and lives kept.</p></div>
     </div>
-    <p class="muted">Monday has 6 well-known events decades apart; Sunday has 10, a few years apart.</p>
   </div>
 </dialog>
 
@@ -552,8 +551,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s game is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('game', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('game', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   let settling = false;        // the game is over and the last card is still landing

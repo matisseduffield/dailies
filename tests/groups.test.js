@@ -205,7 +205,7 @@ test('every game says what clean is in a few plain words, beside the rule that g
   // Reached from the group's menu, first in it; the rule is said once, at the sheet's top
   assert.match(page, /<div class="menu" id="groupMenu" role="menu" hidden>\s*<button class="menu-row" id="rulesRow"[^\n]*<span>How scoring works<\/span><\/button>/);
   assert.match(page, /\$\('rulesRow'\)\.addEventListener\('click'/);
-  assert.equal((page.match(/A point for each puzzle solved, two for a clean solve\./g) || []).length, 1);
+  assert.equal((page.match(/One point a solve, two for a clean one/g) || []).length, 1);
   assert.doesNotMatch(page, /gp-foot|rulesBtn/);
 });
 test('each picture has words for a screen reader that give nothing away', () => {

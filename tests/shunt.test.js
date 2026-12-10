@@ -543,7 +543,7 @@ test('blocks are described for a screen reader', () => {
   const page = require('node:fs').readFileSync(`${__dirname}/../web/shunt/index.html`, 'utf8');
   const shown = page.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '');
   assert.ok(!/blocks?\b/i.test(shown.replace(/class="[^"]*"|id="[^"]*"/g, '')), 'the page still says block');
-  assert.match(shown, /Slide the cars and trucks aside until the yellow car/);
+  assert.match(shown, /Slide the cars and trucks aside to get the yellow car out/);
 });
 
 test('a game in play keeps its mode, and the switch is free before it and after', () => {

@@ -219,17 +219,16 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     </button>
   </div>
   <div class="sheet-body">
-    <p>Fill every square so each row and column of letters answers its clue.</p>
+    <p>Fill the grid so every row and column answers its clue.</p>
     <div class="example">
       <div class="mini" aria-hidden="true"><span class="word">O</span><span class="on">W</span><span class="word">L</span><span>R</span><span>O</span><span>E</span><span>B</span><span>E</span><span>T</span></div>
-      <span><b>1 Across</b>: Night shift worker?<br>The answer is OWL, not a nurse. The crossing letters tell you which.</span>
+      <span><b>1 Across</b>: Night shift worker?<br>OWL, not NURSE.</span>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Tap a square to pick it, and again to turn between across and down. Tap the clue above the keyboard, or its arrows, to change clue.</p></div>
-      <div class="rule"><span class="n">2</span><p>A clue ending in <b>?</b> is having you on: think of another meaning.</p></div>
-      <div class="rule"><span class="n">3</span><p><b>Check</b> marks the word you’re on and <b>Reveal</b> fills in the square you’re on, three of each. A <b>clean</b> solve uses neither and is right the first time the grid is full.</p></div>
+      <div class="rule"><span class="n">1</span><p>Tap a square to pick it, and again to switch direction. Tap the clue bar to change clue.</p></div>
+      <div class="rule"><span class="n">2</span><p>A clue ending in <b>?</b> plays on words.</p></div>
+      <div class="rule"><span class="n">3</span><p><b>Check</b> and <b>Reveal</b> help, three of each. Use neither for a <b>clean</b> solve.</p></div>
     </div>
-    <p class="muted">Monday is 5×5 and plain, then the clues get slyer each day: Friday is 6×6 and the weekend 7×7.</p>
   </div>
 </dialog>
 
@@ -435,8 +434,9 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
   function tickNext() {
     if (!play.done) return;
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    $('resFoot').replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    $('resFoot').replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

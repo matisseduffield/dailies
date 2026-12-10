@@ -182,17 +182,16 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Every line of tiles is a real word with its letters mixed up: put them back before your swaps run out.</p>
+    <p>Each line is a real word, mixed up. Swap tiles to fix them.</p>
     <div class="example">
       <div class="example-boards" id="example" aria-hidden="true"></div>
-      <span>The words are <b>TOE</b> and <b>GOAT</b>. Swap the top A with the yellow T in the row and both go green. Now the E and the last T are grey: each belongs in the other’s word, so one more swap finishes it.</span>
+      <span><b>TOE</b> and <b>GOAT</b>: swap the A and the yellow T, then the grey E and T.</span>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Tap two tiles, or drag one onto the other, to swap them. A swap can’t be undone. <b>Par</b> is the fewest it can be done in: you get par + 3 swaps, and what’s left is your score.</p></div>
-      <div class="rule"><span class="n">2</span><p><b>Green</b> is in place and stays put. <b>Yellow</b> is wanted elsewhere in a word through that tile, either word where two cross. <b>Grey</b> isn’t wanted in its own words, but may belong in another.</p></div>
-      <div class="rule"><span class="n">3</span><p>A word only lights as many of a letter as it still needs: if it shows two Es and wants one more, one is yellow and one grey.</p></div>
+      <div class="rule"><span class="n">1</span><p>Tap two tiles, or drag one onto the other, to swap. You get <b>par</b> + 3 swaps; what’s left is your score.</p></div>
+      <div class="rule"><span class="n">2</span><p><b>Green</b> is right. <b>Yellow</b> goes elsewhere in a word through that tile. <b>Grey</b> belongs in another word.</p></div>
+      <div class="rule"><span class="n">3</span><p>A word only lights as many of a letter as it needs.</p></div>
     </div>
-    <p class="muted">The week gets harder: bigger boards, fewer tiles in place and trickier openings, some showing a real word in the wrong place.</p>
   </div>
 </dialog>
 
@@ -425,8 +424,9 @@
     const rec = state.days[today];
     if (!rec || !rec.done) return foot.replaceChildren(el('span', '', 'Today’s puzzle is still to do'));
     const left = el('span');
-    left.append(el('b', '', String(L.streak(wonDays(), today))), ' day streak');
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
+    const run = L.streak(wonDays(), today);
+    left.append(el('b', '', String(run)), ' day streak');
+    foot.replaceChildren(...(run ? [left] : []), el('span', '', Clock.untilNext('puzzle', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {

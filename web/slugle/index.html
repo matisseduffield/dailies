@@ -208,17 +208,16 @@
     </button>
   </div>
   <div class="sheet-body">
-    <p>Every ladder ends on <b>SLUG</b>: change one letter at a time, and make every step a real word.</p>
+    <p>Change one letter at a time to reach <b>SLUG</b>. Every step is a real word.</p>
     <div class="example">
       <div class="ladder" id="example" aria-label="Example: FROG, FLOG, SLOG, SLUG"></div>
       <p class="example-cap">FROG to SLUG in three steps</p>
     </div>
     <div class="rules">
-      <div class="rule"><span class="n">1</span><p>Type the next word and press <b>Enter</b>. Tap an earlier word to go back to it.</p></div>
-      <div class="rule"><span class="n">2</span><p>Green letters are already where they are in SLUG. <b>Hint</b> marks the letter to change; tap it again for the word.</p></div>
-      <div class="rule"><span class="n">3</span><p><b>Par</b> is the fewest steps it can be done in. Missed a day? Tap the date.</p></div>
+      <div class="rule"><span class="n">1</span><p>Type a word and press <b>Enter</b>. Tap an earlier word to go back.</p></div>
+      <div class="rule"><span class="n">2</span><p>Green letters already match SLUG. <b>Hint</b> shows the letter to change, then the word.</p></div>
+      <div class="rule"><span class="n">3</span><p><b>Par</b> is the fewest steps. Missed a day? Tap the date.</p></div>
     </div>
-    <p class="muted">Par rises through the week, from 5 on Monday to 8 on Sunday.</p>
     <button class="mode-row" id="hardBtn" type="button" role="switch" aria-checked="false">
       <span><b>Hard mode</b><small>Hides par until you’ve solved it.</small></span>
       <span class="switch" aria-hidden="true"></span>
@@ -530,7 +529,7 @@
     const s = L.streak(streakDays(), today);
     const left = el('span');
     left.append(el('b', '', String(s)), ` day streak`);
-    foot.replaceChildren(left, el('span', '', Clock.untilNext('ladder', today, L.dayNumber(Clock.now(), D.epoch))));
+    foot.replaceChildren(...(s ? [left] : []), el('span', '', Clock.untilNext('ladder', today, L.dayNumber(Clock.now(), D.epoch))));
   }
 
   function render() {
