@@ -863,10 +863,11 @@ async function accountApi(request, env, url, body, now) {
       for (const [k, v] of Object.entries(data)) if (typeof v !== 'string' || k.length > 100) refuse(400, 'Not saved', 'bad-request');
       const text = JSON.stringify(data);
       if (text.length > saveMax(app)) refuse(413, 'Too long', 'too-long');
-      await limit(db, 'save', me.id, MINUTE, WRITES, now);
-      await db.prepare('INSERT INTO saves (account_id, app, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, app) DO UPDATE SET data = excluded.data, updated = excluded.updated')
+      // One statement and no counter: a copy the same as the one kept writes nothing at all.
+      // (A rate counter would write a row of its own on every save, even a refused one.)
+      const r = await db.prepare('INSERT INTO saves (account_id, app, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, app) DO UPDATE SET data = excluded.data, updated = excluded.updated WHERE saves.data IS NOT excluded.data')
         .bind(me.id, app, text, now).run();
-      return [200, { updated: now }];
+      return [200, { updated: now, same: !(r && r.meta && r.meta.changes) }];
     }
     NOT_ALLOWED();
   }
