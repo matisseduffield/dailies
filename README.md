@@ -253,6 +253,14 @@ answer, a word, a country or a year. The blank square is ⬜ or ⬛ to match the
 phone's theme when shared. Each game's `shareText` is in its `lib.js`, with a
 `cardText` that makes its one line in the home screen's Share today.
 
+The short link is drawn as a card by chat apps: the home page and every game's page carry `og:` tags
+(a title, a line and the picture `web/icons/share.png`, 1200 x 630). `node scripts/share-card.mjs`
+writes the page that picture is taken of, from the app's icon and the games' icons as the home page
+draws them, so take it again when a game is added. An invite's card names the group ("Join Thursday
+lot on Dailies"): the Worker writes it into the home page's `og:title` when the page is opened with
+`?join=CODE` (`previewTitle` in `worker/worker.js`), through the same count of wrong guesses as the
+app's own asking. Invite puts its link last in the message, because that is the link a chat app draws.
+
 ## Words
 
 From SCOWL (http://wordlist.aspell.net; copyright notice in `web/slugle/words.js`),
@@ -268,7 +276,8 @@ lists later never changes a day's puzzle. Rebuild with
 
 ## Adding a game
 
-Give it a folder in `web/` with an `index.html` that links `../shared.css`, add
+Give it a folder in `web/` with an `index.html` that links `../shared.css` and carries the `og:` tags the
+other games' pages have (see Sharing), add
 it to `GAMES` in `web/index.html` and `web/next.js`, and when today's game ends
 save `{ date: new Date().toDateString(), text, card, lost }` to localStorage as
 `hub.<folder>` (`card` is its line in Share today; a result without one shows

@@ -97,7 +97,11 @@ export default {
     // Trouble upstream isn't a missing file: said so, and not kept, so the page's own copy is used.
     if (!res.ok) return new Response('Unavailable', { status: 503, headers: { 'Cache-Control': 'no-store', ...HEADERS } });
     if (file.endsWith('.html')) {
-      const html = (await res.text()).replace('</head>', `<script>var serverClock=${reading(request)}</script></head>`);
+      let html = (await res.text()).replace('</head>', `<script>var serverClock=${reading(request)}</script></head>`);
+      // An invite (/g/CODE lands here as ?join=CODE): the card a chat app draws for it names the group.
+      const join = file === 'index.html' && /^[A-Za-z]{4}$/.test(url.searchParams.get('join') || '') ? url.searchParams.get('join') : '';
+      const title = join ? await previewTitle(env, join, request) : '';
+      if (title) html = html.replace(OG_TITLE, (all, before, after) => before + title + after);
       return new Response(html, { headers: { 'Content-Type': TYPES.html, 'Cache-Control': 'no-cache', ...HEADERS } });
     }
     const cache = version || file.endsWith('.woff2') ? 'public, max-age=604800' : 'public, max-age=60';
@@ -349,6 +353,19 @@ async function groupsApi(request, env, url, ctx) {
     // Nothing about the request is logged: the pages read a 5xx as "can't reach" and try again later.
     return reply(503, { error: 'Try again', code: 'try-again' });
   }
+}
+
+// What a chat app shows beside an invite link: the home page's own picture and line, with the group's
+// name in the title. The code is looked up as GET /api/code is, so a miss counts as a wrong guess
+// and a network that has guessed too often learns nothing here either. '' leaves the page as it is.
+const OG_TITLE = /(<meta property="og:title" content=")[^"]*(">)/;
+const attr = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function previewTitle(env, code, request) {
+  try {
+    if (!env || !env.DB) return '';
+    const g = await findCode(env.DB, code, await network(request, env), Date.now());
+    return g && g.name ? attr(`Join ${g.name} on Dailies`) : '';
+  } catch { return ''; }
 }
 
 // The group a code leads to, or a counted miss. Hits don't count.

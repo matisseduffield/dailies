@@ -198,8 +198,11 @@ phone's next request is `404 gone`, and it says once in Groups "You're no longer
 <group>." Report group, in the group's menu, also asks for a second tap and sends the
 same kind of email.
 
-Invite shares `Join <group> on Dailies: <link>, or enter the code <CODE> in Dailies.`, so
-someone who lands on the website can still type the code in the app.
+Invite shares `Join <group> on Dailies with the code <CODE>` and, on a line of its own, the link:
+someone who lands on the website can still type the code in the app, and a link that ends a message
+is the one a chat app draws a card for. The card names the group (`previewTitle` in the Worker: the
+home page opened with `?join=<CODE>` is served with "Join <group> on Dailies" as its `og:title`; the
+code is looked up through the same count of wrong guesses as `GET /api/code/<CODE>`).
 
 A week leaves a person's day blank only if it is still to come, or before they joined
 (`since`, in UTC) with no result on it: a day with a result always shows.
