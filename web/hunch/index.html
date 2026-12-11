@@ -455,7 +455,7 @@
   // A refused try shakes. Something that isn't a word, or a repeat ('wipe'),
   // clears for a fresh go; a word that misses a clue stays to be fixed.
   function reject(text, how = true) {
-    haptic('tick');
+    haptic('no');
     bad = how;
     say(text, 'warn');
     renderEntry();
@@ -471,7 +471,7 @@
   function finish(won) {
     play.done = true;
     play.won = won;
-    haptic('tick');
+    haptic(won ? 'ok' : 'no');
     report(true);
   }
 

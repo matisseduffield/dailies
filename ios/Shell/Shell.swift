@@ -36,6 +36,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     private var first: String?
     private let tick = UISelectionFeedbackGenerator()
     private let tap = UIImpactFeedbackGenerator(style: .light)
+    private let note = UINotificationFeedbackGenerator()
     /// Continue with Apple or Google, while it is under way.
     private var signingIn: SignIn?
 
@@ -200,7 +201,13 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
             sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
             if presentedViewController == nil { present(sheet, animated: true) }
         case "haptic":
-            if msg["kind"] as? String == "tick" { tick.selectionChanged() } else { tap.impactOccurred() }
+            // A light tap by default, a tick for a small change, and the phone's own "done" and "no".
+            switch msg["kind"] as? String {
+            case "tick": tick.selectionChanged()
+            case "ok": note.notificationOccurred(.success)
+            case "no": note.notificationOccurred(.error)
+            default: tap.impactOccurred()
+            }
         case "askNotifications":
             Notices.ask { [weak self] allowed in self?.send(["type": "notifications", "allowed": allowed]) }
         case "notify":

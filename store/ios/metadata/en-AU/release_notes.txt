@@ -1,4 +1,4 @@
-Tidier help:
-- Shorter, simpler How to play in every game.
-- The result card no longer shows a 0 day streak.
-- Shorter group scoring help.
+Feel the game:
+- A gentle buzz when you solve a puzzle, and a different one when a guess is refused or you run out of tries.
+- The same for groups and sign-in, so you know it worked.
+- Vibration can still be switched off in Settings.
