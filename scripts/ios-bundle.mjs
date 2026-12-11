@@ -74,6 +74,7 @@ export const LEAVE = [
   'icons/icon-512.png',
   'icons/maskable-192.png',
   'icons/maskable-512.png',
+  'icons/share.png',                // the picture beside a shared link
 ];
 // In the copy but named by no page: the font's licence, which goes where the font goes.
 const UNLINKED = ['fonts/OFL.txt'];

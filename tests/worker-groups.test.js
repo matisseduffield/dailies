@@ -1041,3 +1041,48 @@ test('the Worker answers a scripted conversation exactly as the stand-in server 
   assert.equal(got.length, want.length);
   for (let i = 0; i < want.length; i++) assert.deepEqual(got[i], want[i], want[i].what);
 });
+
+// ---------------------------------------------------------------- link previews
+
+// The page comes from the releases repo; here it is the file in web/, so the real tags are the ones checked.
+async function withPages(run) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async at => new Response(fs.readFileSync(path.join(__dirname, '../web', String(at).split('/web/')[1]), 'utf8'));
+  try { return await run(); } finally { globalThis.fetch = real; }
+}
+const ogTitle = html => (html.match(/<meta property="og:title" content="([^"]*)">/) || [])[1];
+
+test("an invite's card names the group, and a wrong code's page counts as a wrong guess", { skip }, async t => {
+  const { worker, env, db, start, call } = await setup(t);
+  const g = await start('Tom & "the" lot');
+  const page = async (at, ip = '203.0.113.5') =>
+    (await worker.fetch(new Request('https://dailies.teloone.au' + at, { headers: { 'CF-Connecting-IP': ip } }), env)).text();
+  await withPages(async () => {
+    assert.equal(ogTitle(await page('/')), 'Dailies');
+    assert.equal(ogTitle(await page(`/?join=${g.code}`)), 'Join Tom &amp; &quot;the&quot; lot on Dailies');
+    assert.equal(ogTitle(await page(`/?join=${g.code.toLowerCase()}`)), 'Join Tom &amp; &quot;the&quot; lot on Dailies');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM guesses').get().n, 0, 'a hit is not a guess');
+    const wrong = g.code === 'BBBB' ? 'CCCC' : 'BBBB';
+    for (let k = 0; k < 10; k++) assert.equal(ogTitle(await page(`/?join=${wrong}`, '198.51.100.7')), 'Dailies');
+    assert.equal(ogTitle(await page(`/?join=${g.code}`, '198.51.100.7')), 'Dailies', 'cut off: the page says nothing');
+    assert.equal((await call('GET', `/api/codes/${g.code}`, { ip: '198.51.100.7' })).status, 429);
+    // The game pages are never looked up, whatever follows the question mark.
+    assert.equal(ogTitle(await page(`/hunch/?join=${g.code}`)), 'Hunch');
+  });
+});
+
+test('the home page and every game carry the card: a title, a line and the picture', () => {
+  const web = path.join(__dirname, '../web');
+  const pages = ['index.html', ...fs.readdirSync(web).filter(d => fs.existsSync(path.join(web, d, 'index.html'))).map(d => `${d}/index.html`)];
+  assert.equal(pages.length, 11);
+  for (const p of pages) {
+    const html = fs.readFileSync(path.join(web, p), 'utf8');
+    assert.match(html, /<meta property="og:title" content="[A-Z][a-z]+">/, p);
+    assert.match(html, /<meta property="og:description" content="[A-Z][^"]{20,}">/, p);
+    assert.match(html, /<meta property="og:image" content="https:\/\/dailies\.teloone\.au\/icons\/share\.png">/, p);
+    // Between the cut marks, so the iPhone app's copy carries none of it.
+    const cut = html.split('<!-- ios:cut -->').slice(1).map(part => part.split('<!-- ios:end -->')[0]).join('');
+    assert.match(cut, /og:image/, p);
+  }
+  assert.ok(fs.statSync(path.join(web, 'icons/share.png')).size < 100 * 1024);
+});

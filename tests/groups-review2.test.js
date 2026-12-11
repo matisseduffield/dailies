@@ -111,8 +111,8 @@ test('a report, after its second tap, is kept on the server and opens an email t
   assert.match(fs.readFileSync(path.join(ROOT, 'worker/worker.js'), 'utf8').replace(/\r/g, ''), /async function noteReport\(env, report\) \{\n  await env\.DB\.prepare\(\n    'INSERT INTO reports/);
 });
 
-test('Invite shares the link and the code, so someone on the website can type it in the app', () => {
-  assert.match(page(), /const text = `Join \$\{g\.name\} on Dailies: \$\{G\.inviteLink\(inviteCode\)\}, or enter the code \$\{inviteCode\} in Dailies\.`;/);
+test('Invite shares the code and the link, the link last so a chat app draws its card', () => {
+  assert.match(page(), /const text = `Join \$\{g\.name\} on Dailies with the code \$\{inviteCode\}\\n\$\{G\.inviteLink\(inviteCode\)\}`;/);
 });
 
 test('the agree sheet says who removes, and that agreeing accepts the terms, in its own text', () => {
