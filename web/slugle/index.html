@@ -730,7 +730,7 @@
   // A refused try shakes. A word that's one letter out stays to be fixed;
   // something that isn't a word at all ('wipe') clears for a fresh go.
   function reject(text, how = true) {
-    haptic('tick');
+    haptic('no');
     bad = how;
     say(text, 'warn');
     renderEntry();
@@ -778,7 +778,7 @@
   function finish() {
     play.done = true;
     if (state.mode === 'daily' && view !== today) play.late = true;
-    haptic('tick');
+    haptic('ok');
     report(true);
   }
 

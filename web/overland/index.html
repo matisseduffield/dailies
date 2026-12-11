@@ -708,7 +708,7 @@
     checked(play);
     if (play.done) report(true);
     save();
-    haptic(now().joined.has(code) ? 'tap' : 'tick');
+    haptic(play.done ? (play.won ? 'ok' : 'no') : now().joined.has(code) ? 'tap' : 'tick');
     render();
   }
 

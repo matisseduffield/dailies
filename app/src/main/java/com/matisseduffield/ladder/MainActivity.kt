@@ -307,10 +307,15 @@ class MainActivity : ComponentActivity() {
                     .putExtra(Intent.EXTRA_TEXT, msg.optString("text"))
                 startActivity(Intent.createChooser(send, null))
             }
-            // System tap feedback; Android skips it if touch feedback is off.
+            // System touch feedback; Android skips it if touch feedback is off. A tap by default, a tick
+            // for a small change, and from Android 11 its own "done" and "no" (a plain tap before that).
             "haptic" -> web.performHapticFeedback(
-                if (msg.optString("kind") == "tick") HapticFeedbackConstants.CLOCK_TICK
-                else HapticFeedbackConstants.VIRTUAL_KEY,
+                when (msg.optString("kind")) {
+                    "tick" -> HapticFeedbackConstants.CLOCK_TICK
+                    "ok" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+                    "no" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+                    else -> HapticFeedbackConstants.VIRTUAL_KEY
+                },
             )
             "copy" -> msg.optString("text").takeIf { it.isNotEmpty() && it.length <= 200 }?.let { text ->
                 runCatching { getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Dailies", text)) }

@@ -650,7 +650,7 @@
     checked(play);
     if (play.done) { settling = true; report(true); }
     save();
-    haptic(right ? 'tap' : 'tick');
+    haptic(play.done ? (play.won ? 'ok' : 'no') : right ? 'tap' : 'no');
 
     // In from where the card was, under the rows already there.
     const track = $('track');

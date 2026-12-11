@@ -335,6 +335,7 @@
   // Signed in: straight on, with a short note at the top.
   function done() {
     busy(false);
+    haptic('ok');
     if (st.intro) sheet.close(); else go('in');
     const t = el('div', 'ac-toast');
     t.setAttribute('role', 'status');
@@ -351,7 +352,9 @@
     const f = view === 'email' ? $('acEmail') : view === 'code' ? $('acCode') : null;
     if (f) setTimeout(() => f.focus(), 60);
   }
-  function say(why) { st.bad = BAD[why] != null ? BAD[why] : BAD.net; const p = $('accountBody').querySelector('.bad'); if (p) p.textContent = st.bad; }
+  function say(why) { st.bad = BAD[why] != null ? BAD[why] : BAD.net; if (st.bad) haptic('no'); const p = $('accountBody').querySelector('.bad'); if (p) p.textContent = st.bad; }
+  // Under the thumb, in the apps: "ok" once signed in, "no" when something couldn't be done.
+  function haptic(kind) { try { if (localStorage.getItem('hub.haptics') === 'false') return; } catch { return; } hooks.toApp({ type: 'haptic', kind }); }
   function busy(on) { st.busy = on; $('accountBody').querySelectorAll('button').forEach(b => { if (b.dataset.act !== 'other') b.disabled = on; }); }
 
   // First run: once, the sign-in page with Skip. Not over anything else open.
@@ -454,7 +457,7 @@
     $('deleteGo').disabled = true;
     const r = await A.remove();
     $('deleteGo').disabled = false;
-    if (!r.ok) { $('deleteBad').textContent = BAD.delete; return; }
+    if (!r.ok) { haptic('no'); $('deleteBad').textContent = BAD.delete; return; }
     del.close();
     go('out');
   });

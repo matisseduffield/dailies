@@ -461,13 +461,12 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
       say('');
       // Read out, not shown: the group set aside says it on screen.
       $('toast').textContent = `Found: ${fresh.map(i => puzzle[i].name).join(', then ')}`;
-      haptic('tick');
-      if (now.done) finish(now);
+      if (now.done) finish(now); else haptic('tick');
       save();
       return settle(last ? [...guess, ...rest] : guess);
     }
     if (!now.done) {
-      haptic('tick');
+      haptic('no');
       shake();
       say(near ? 'Three of those go together' : '');
       // A plain miss only shakes: read it out.
@@ -502,7 +501,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     picked = [];
     // Losing brings in whatever was left, one after another.
     if (!won) { fresh = puzzle.map((g, i) => i).filter(i => !solved.includes(i)); say(''); }
-    haptic('tick');
+    haptic(won ? 'ok' : 'no');
     report(true);
   }
 

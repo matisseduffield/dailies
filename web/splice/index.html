@@ -507,7 +507,7 @@
     if (pick === null || pick === k) { pick = pick === k ? null : k; return renderTree(); }
     // Marked pairs go along with their words.
     const done = L.swap(puzzle.parent, play.board, play.marks || [], pick, k, locked());
-    if (done.refused) { haptic('tick'); pick = null; say(done.refused); return renderTree(); }
+    if (done.refused) { haptic('no'); pick = null; say(done.refused); return renderTree(); }
     const at = n => $('tree').querySelector(`.word[data-node="${n}"]`).getBoundingClientRect();
     // Where each word was, so it can glide to where it's going.
     const was = new Map(play.board.map((w, n) => [w, at(n)]));
@@ -538,13 +538,13 @@
 
   function check() {
     if (play.done) return;
-    haptic('tick');
     const verdict = L.check(puzzle.parent, play.board, puzzle.answer);
     play.checks.push({ verdict, saw: [...play.board] });
     pick = null;
     if (verdict.every(Boolean)) { cheer = true; finish(true); }
     else if (play.checks.length >= puzzle.checks) finish(false);
     else {
+      haptic('no');
       const wrong = verdict.filter(ok => !ok).length;
       say(`${wrong} ${wrong === 1 ? 'link' : 'links'} still wrong`);
     }
@@ -556,6 +556,7 @@
     play.done = true;
     play.won = won;
     pick = null;
+    haptic(ended(won));
     report(true);
   }
 
@@ -692,6 +693,8 @@
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
   function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
+  // How a game ended, under the thumb: solved, out of tries, or given up (a choice, so only a tick).
+  const ended = won => won ? 'ok' : play.gaveUp ? 'tick' : 'no';
 
   // ---- boot ----
   // Back on a new day: open on today's puzzle, not yesterday's practice.

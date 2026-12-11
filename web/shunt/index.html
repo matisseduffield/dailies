@@ -697,7 +697,7 @@
     if (s.done) {
       play.done = true;
       play.won = s.won;
-      haptic('tick');
+      haptic(s.won ? 'ok' : 'no');
     } else haptic();
     /* ios:cut */
     // Finished in another tab first: that result is up now, and this move never was.
@@ -728,7 +728,7 @@
   // With no moves left, only the block in hand can go on with its slide.
   const usedUp = i => now().left <= 0 && L.inHand(play) !== i;
   function refuse(btn, text) {
-    haptic('tick');
+    haptic('no');
     if (text) say(text);
     btn.classList.remove('stuck');
     void btn.offsetWidth;
