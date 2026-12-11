@@ -741,7 +741,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 <script src="clock.js?v=6"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=2"></script>
-<script src="account.js?v=5"></script>
+<script src="account.js?v=6"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
@@ -907,6 +907,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
+  // Under the thumb, in the apps: a tick for a switch, "ok" when something is done, "no" when it couldn't be.
+  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
   /* ios:cut */
   // selfUpdates is off until the app says otherwise: Play builds update through
   // the store, so there About has the version and nothing to check.
@@ -1100,6 +1102,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   $('remindToggle').addEventListener('click', () => {
     if (!store.get('remind')) return toApp({ type: remindBlocked ? 'openSettings' : 'askNotifications' });
     store.set('remind', false);
+    haptic('tick');
     showRemind();
   });
   $('remindTime').addEventListener('change', e => {
@@ -1120,6 +1123,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     if (!b) return;
     if (b.getAttribute('aria-checked') === 'true') return;
     store.set('theme', b.dataset.mode);
+    haptic('tick');
     // A soft fade from one look to the other, where the browser can.
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(showTheme);
     else showTheme();
@@ -1130,7 +1134,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   const flip = (id, key, on) => $(id).setAttribute('aria-checked', store.get(key) !== false);
   for (const [id, key] of [['hapticsToggle', 'haptics'], ['timerToggle', 'timer']]) {
     flip(id, key);
-    $(id).addEventListener('click', () => { store.set(key, store.get(key) === false); flip(id, key); });
+    $(id).addEventListener('click', () => { store.set(key, store.get(key) === false); flip(id, key); haptic('tick'); });
   }
   /* ios:cut */ if (window.ladderApp) /* ios:end */ $('hapticsToggle').hidden = false;
 
@@ -1387,7 +1391,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   $('removeRow').addEventListener('click', async () => {
     if (!arm('remove', 'removeRow', 'removeLabel', 'Tap again to remove')) return;
     const r = await G.remove(G.find(shown), them.id);
-    if (!r.ok) { $('removeLabel').textContent = "Can't connect. Try again later"; armed = ''; return; }
+    if (!r.ok) { haptic('no'); $('removeLabel').textContent = "Can't connect. Try again later"; armed = ''; return; }
+    haptic('ok');
     person.close();
     G.read(shown, todayKey()).then(got => { if (!page.open) return; if (got === 'gone') { page.close(); return openGroups('list'); } drawGroup(); });
   });
@@ -1435,7 +1440,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     if (!leaving) { leaving = true; $('leaveLabel').textContent = 'Tap again: leave and erase my results'; $('leaveRow').classList.add('armed'); return; }
     const g = G.find(shown), r = await G.leave(g);
     showGroupMenu(false);
-    if (!r.ok) { note = "Can't leave without a connection."; return drawGroup(); }
+    if (!r.ok) { haptic('no'); note = "Can't leave without a connection."; return drawGroup(); }
+    haptic('ok');
     page.close();
   });
   $('reportRow').addEventListener('click', () => {
@@ -1459,6 +1465,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
   }
   $('mailCopy').addEventListener('click', () => {
     toApp({ type: 'copy', text: SUPPORT });
+    haptic();
     $('mailCopyLabel').textContent = 'Address copied';
   });
   // Hidden people, each with a way to show them again.
@@ -1498,7 +1505,8 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     const g = G.find(shown), v = G.cleanName($('nameInput').value, naming === 'group' ? G.GROUP_MAX : G.NAME_MAX);
     if (!g || !v) return;
     const r = naming === 'group' ? await G.rename(g, v) : await G.renameMe(g, v);
-    if (!r.ok) { $('nameBad').textContent = r.why === 'name' ? "That name can't be used." : r.why === 'many' ? (naming === 'group' ? 'Too many renames. Try again in an hour.' : 'Too many changes. Try again shortly.') : "Can't connect. Try again when you're online."; return; }
+    if (!r.ok) { haptic('no'); $('nameBad').textContent = r.why === 'name' ? "That name can't be used." : r.why === 'many' ? (naming === 'group' ? 'Too many renames. Try again in an hour.' : 'Too many changes. Try again shortly.') : "Can't connect. Try again when you're online."; return; }
+    haptic('ok');
     nameSheet.close();
     drawGroup();
     G.read(shown, todayKey()).then(() => { if (page.open) drawGroup(); });
@@ -1519,6 +1527,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('inviteNew').disabled = true;
     const r = await G.code(G.find(shown), true);
     $('inviteNew').disabled = false;
+    haptic(r.ok ? 'tick' : 'no');
     if (r.ok) drawInvite(r.code); else $('inviteLink').textContent = "Can't get a code without a connection.";
   });
   function drawInvite(code, failed) {
@@ -1706,7 +1715,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     $('groupsTitle').focus({ preventScroll: true });
     body.scrollTop = 0;
   }
-  const say = why => { const p = $('groupsBody').querySelector('.bad'); if (p) p.textContent = BAD[why] || BAD.net; };
+  const say = why => { haptic('no'); const p = $('groupsBody').querySelector('.bad'); if (p) p.textContent = BAD[why] || BAD.net; };
   const busy = on => { const b = $('groupsBody').querySelector('.gs-go'); if (b) b.disabled = on; };
 
   // Back: a step back, or out of Groups.
@@ -1753,6 +1762,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       busy(false);
       // The server counts groups started over a day; wrong codes and joins over an hour.
       if (!r.ok) return say(r.why === 'many' ? 'started' : r.why);
+      haptic('ok');
       gsheet.close();
       gs.name = '';
       openGroup(r.group.id);
@@ -1769,6 +1779,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
       const r = await G.join(gs.code, gs.me);
       busy(false);
       if (!r.ok) return say(r.why);
+      haptic('ok');
       gsheet.close();
       openGroup(r.group.id);
     }
@@ -1779,6 +1790,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     busy(false);
     if (!r.ok) { if (gs.view !== 'code') openGroups('code'); return say(r.why); }
     gs.found = r.data;
+    haptic();
     openGroups('join');
   }
   $('groupsRow').addEventListener('click', () => { showMenu(false); gs.linked = false; openGroups('list'); });

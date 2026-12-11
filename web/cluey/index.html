@@ -597,7 +597,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     if (play.fill === play.missed) return;
     play.missed = play.fill;
     play.misses++;
-    haptic('tick');
+    haptic('no');
     renderTools();
     say('The grid is full, but something’s wrong', 3200);
   }
@@ -606,7 +606,7 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     tick();
     play.done = true;
     play.won = won;
-    haptic('tick');
+    haptic(ended(won));
     report(true);
     save();
     say('');
@@ -874,6 +874,8 @@ a.brand > .mark { grid-column: 3; grid-row: 1; align-self: end; line-height: 1.2
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
   function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
+  // How a game ended, under the thumb: solved, out of tries, or given up (a choice, so only a tick).
+  const ended = won => won ? 'ok' : play.gaveUp ? 'tick' : 'no';
 
   // ---- boot ----
   // Days gone by only need what the stats read, and the marks a finished grid

@@ -109,7 +109,8 @@ test('the pages and the app say the same things to each other', () => {
   const sent = new Set([...PAGES, 'account.js'].flatMap(p => [...read(out, p).matchAll(/toApp\(\{ type: (?:remindBlocked \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(m => m.slice(1).filter(Boolean))));
   // What App.swift's own script sends for the page.
   for (const m of app.matchAll(/postMessage\(JSON\.stringify\(\{ type: '(\w+)'/g)) sent.add(m[1]);
-  const handled = new Set([...shell.matchAll(/^\s+case "(\w+)":/gm)].map(m => m[1]));
+  // The message types only: the kinds of haptic sit one step further in.
+  const handled = new Set([...shell.matchAll(/^ {8}case "(\w+)":/gm)].map(m => m[1]));
   // A swipe back is dealt with in the page, by App.swift's script, and never reaches the shell.
   assert.match(app, /m\.type !== 'back'/);
   handled.add('back');
