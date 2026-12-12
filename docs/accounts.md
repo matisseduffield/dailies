@@ -48,8 +48,16 @@ never join another account.
   member id and secret), up to 256 KB. Not kept: Groups' hidden people, its
   agreement, groups the phone was dropped from.
 
-Coming back, a saved key the phone lacks is taken; a key both have keeps the
-longer one (the record further on), and the two groups lists are joined.
+Coming back, a saved key the phone lacks is taken. For a key both have, the phone
+goes by what the saved copy held when it last read or saved it (`account.base`, a
+short mark per key, kept on the phone and never sent): a key changed only on the
+phone stays as it is, since the copy is just behind; one changed only in the copy
+(another phone played on) is taken. One changed in both, or met for the first time
+at sign-in, is joined: a game's result keeps the later day (finished over begun), a
+game's progress keeps every day from both, the home screen's days keep the higher
+count, the two groups lists are joined, and anything else stays the phone's.
+(Until 2.21.8 a key both had kept the longer one, which put yesterday's result back
+over today's whenever yesterday's happened to be longer.)
 
 ## How long
 
