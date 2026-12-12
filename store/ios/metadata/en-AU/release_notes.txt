@@ -1,4 +1,3 @@
-Feel the game:
-- A gentle buzz when you solve a puzzle, and a different one when a guess is refused or you run out of tries.
-- The same for groups and sign-in, so you know it worked.
-- Vibration can still be switched off in Settings.
+A fix for signed-in players:
+- A game you finished today no longer goes back to unplayed on the home screen.
+- Switches in Settings stay the way you set them.

@@ -24,7 +24,8 @@
   // ---- what this phone keeps ----
   const kept = {
     get() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
-    set(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch {} },
+    // Signed out (v is nothing): what the account's copy held is forgotten too (see base).
+    set(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else { localStorage.removeItem(KEY); localStorage.removeItem('account.base'); } } catch {} },
   };
   const me = () => kept.get();
   const signedIn = () => !!(me() && me().token);
@@ -44,24 +45,81 @@
     } catch {}
     return data;
   }
-  // A saved copy coming back: a key this phone doesn't have is taken as it is. A key
-  // both have keeps this phone's, except where the saved one is plainly further on
-  // (a longer record), so nothing played here is lost by signing in.
+  // What the account's copy held, key by key, when this phone last read or saved it:
+  // a short mark of each value, kept on the phone and never sent. It tells a key
+  // played on here since from one another phone has moved on.
+  const BASE = 'account.base';
+  const mark = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) | 0; return `${s.length}.${(h >>> 0).toString(36)}`; };
+  const base = {
+    get() { try { const v = JSON.parse(localStorage.getItem(BASE)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } },
+    // data: the account's copy as just read or just saved, or nothing to forget it.
+    set(data) {
+      try {
+        if (!data) return localStorage.removeItem(BASE);
+        const marks = {};
+        for (const [k, v] of Object.entries(data)) if (!SKIP.test(k) && typeof v === 'string') marks[k] = mark(v);
+        localStorage.setItem(BASE, JSON.stringify(marks));
+      } catch {}
+    },
+  };
+
+  // A saved copy coming back. A key this phone doesn't have is taken as it is. One
+  // changed only on this phone since the copy was last read or saved stays as it is
+  // here: the copy is simply behind, and today's game mustn't go back to yesterday's.
+  // One changed only in the copy (another phone played on) is taken. One changed in
+  // both, or with nothing to go by yet (just signed in), is put together (join).
   function restore(data) {
     if (!data || typeof data !== 'object') return 0;
+    const was = base.get();
     let n = 0;
-    for (let [k, v] of Object.entries(data)) {
+    for (const [k, v] of Object.entries(data)) {
       if (SKIP.test(k) || typeof v !== 'string') continue;
       let here = null;
       try { here = localStorage.getItem(k); } catch {}
       if (here === v) continue;
-      // Groups: the two lists together, one entry a group, this phone's first.
-      if (k === 'groups.list' && here != null) v = joinGroups(here, v);
-      if (here == null || v.length > here.length) {
-        try { localStorage.setItem(k, v); n++; } catch {}
-      }
+      const take = here == null ? v
+        : was[k] && was[k] === mark(v) ? here
+        : was[k] && was[k] === mark(here) ? v
+        : join(k, here, v);
+      if (take !== here) { try { localStorage.setItem(k, take); n++; } catch {} }
     }
     return n;
+  }
+
+  // The same key from this phone and from the saved copy, made one. Nothing played
+  // is lost either way round; where there is no telling, this phone's is kept.
+  const parse = s => { try { return JSON.parse(s); } catch { return undefined; } };
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function join(k, here, saved) {
+    // Groups: the two lists together, one entry a group, this phone's first.
+    if (k === 'groups.list') return joinGroups(here, saved);
+    const a = parse(here), b = parse(saved);
+    // The home screen's days: how many games were finished on each, the most either saw.
+    if (k === 'hub.days' && isObj(a) && isObj(b)) {
+      const out = { ...b, ...a };
+      for (const d of Object.keys(b)) if (b[d] > (a[d] || 0)) out[d] = b[d];
+      return JSON.stringify(out);
+    }
+    // A game's result for the home screen ({ date, text } or { date, started }): the
+    // later day's, and on the same day one finished over one only begun.
+    if (/^hub\./.test(k) && isObj(a) && isObj(b) && typeof a.date === 'string' && typeof b.date === 'string') {
+      const ta = Date.parse(a.date), tb = Date.parse(b.date);
+      if (tb > ta || (tb === ta && a.started && !b.started)) return saved;
+      return here;
+    }
+    // A game's progress: every day from both. A day both have keeps the finished one,
+    // or else the one further on. The rest (practice, settings) stays this phone's.
+    if (/\.state$/.test(k) && isObj(a) && isObj(b) && isObj(b.days)) {
+      const days = isObj(a.days) ? { ...a.days } : {};
+      for (const [d, theirs] of Object.entries(b.days)) {
+        const mine = days[d];
+        if (mine == null) { days[d] = theirs; continue; }
+        const done = r => !!(r && r.done);
+        if (done(mine) !== done(theirs) ? done(theirs) : !done(mine) && JSON.stringify(theirs).length > JSON.stringify(mine).length) days[d] = theirs;
+      }
+      return JSON.stringify({ ...b, ...a, days });
+    }
+    return here;
   }
 
   function joinGroups(here, saved) {
@@ -93,18 +151,26 @@
   const withToken = (provider, idToken, extra = {}) => call('/' + provider, { method: 'POST', body: { idToken, ...extra } });
 
   // Signed in: keep the session, bring back what was saved, then save this phone's.
+  // It may be another account than last time, so nothing is known of its copy yet.
   async function arrive(data) {
+    base.set(null);
     kept.set({ token: data.token, email: data.email || '', via: data.via || 'email', saved: 0 });
     await pull();
     await push();
     return true;
   }
+  // An answer is used only while the phone is still signed in as it was when it asked.
+  const still = token => { const m = me(); return !!(m && m.token === token); };
   async function pull() {
     const m = me();
     if (!m) return false;
     const r = await call('/data/' + APP, { token: m.token });
+    if (!still(m.token)) return false;
     if (!r.ok) { if (r.why === 'signed-out') kept.set(null); return false; }
-    if (restore(r.data.data)) root.dispatchEvent(new Event('account-restored'));
+    const data = r.data.data;
+    const changed = restore(data);
+    base.set(isObj(data) ? data : {});
+    if (changed) root.dispatchEvent(new Event('account-restored'));
     return true;
   }
   let pushing = null;
@@ -112,9 +178,11 @@
     const m = me();
     if (!m) return false;
     if (pushing) return pushing;
-    pushing = call('/data/' + APP, { method: 'PUT', token: m.token, body: { data: snapshot() } }).then(r => {
+    const data = snapshot();
+    pushing = call('/data/' + APP, { method: 'PUT', token: m.token, body: { data } }).then(r => {
       pushing = null;
-      if (r.ok) { const now = me(); if (now) kept.set({ ...now, saved: Date.now() }); }
+      if (!still(m.token)) return false;
+      if (r.ok) { base.set(data); kept.set({ ...me(), saved: Date.now() }); }
       else if (r.why === 'signed-out') kept.set(null);
       return r.ok;
     });
@@ -137,7 +205,7 @@
   const cleanEmail = s => String(s || '').trim().toLowerCase();
   const okEmail = s => s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 
-  root.Account = { me, signedIn, snapshot, restore, startEmail, checkCode, withToken, arrive, pull, push, signOut, remove, cleanEmail, okEmail, CODE_LEN, APP };
+  root.Account = { me, signedIn, snapshot, restore, join, startEmail, checkCode, withToken, arrive, pull, push, signOut, remove, cleanEmail, okEmail, CODE_LEN, APP };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---- the pages ----
