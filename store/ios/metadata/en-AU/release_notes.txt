@@ -1,3 +1,1 @@
-Small fixes:
-- Signing in on a new phone with patchy signal can no longer replace your saved streaks with an empty copy.
-- Opening the app uses a little less data when you're signed in.
+Bug fixes and improvements.
