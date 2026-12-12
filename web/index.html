@@ -751,7 +751,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 <script src="clock.js?v=6"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=2"></script>
-<script src="account.js?v=7"></script>
+<script src="account.js?v=8"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
@@ -918,7 +918,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
   // Under the thumb, in the apps: a tick for a switch, "ok" when something is done, "no" when it couldn't be.
-  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { try { if (localStorage.getItem('hub.haptics') === 'false') return; } catch { return; } toApp({ type: 'haptic', kind }); }
   /* ios:cut */
   // selfUpdates is off until the app says otherwise: Play builds update through
   // the store, so there About has the version and nothing to check.

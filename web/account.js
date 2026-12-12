@@ -150,54 +150,94 @@
   const checkCode = (email, code) => call('/email/verify', { method: 'POST', body: { email, code } });
   const withToken = (provider, idToken, extra = {}) => call('/' + provider, { method: 'POST', body: { idToken, ...extra } });
 
+  // The account's copy is read, and joined with what is here, before anything is sent:
+  // after signing in, each time the home screen opens or comes back to the front, and
+  // again before a save if the last read is more than a few minutes old (readAt is
+  // when). A copy is only ever sent on top of one just read. So a read that failed (no
+  // signal, a busy server) is never followed by a save that wipes out what another
+  // phone, or this one before a reinstall, kept there.
+  const FRESH = 5 * 60 * 1000, RETRY = [15000, 60000];
+  let readAt = 0, pulling = null, retry = 0, tries = 0;
+  const fresh = () => { const d = Date.now() - readAt; return readAt > 0 && d >= 0 && d < FRESH; };
+  function forget() { readAt = 0; pulling = null; clearTimeout(retry); retry = 0; tries = 0; }
+  // Signed out, here or by the server: nothing more is known of the account's copy.
+  function leave() { kept.set(null); forget(); }
+
   // Signed in: keep the session, bring back what was saved, then save this phone's.
   // It may be another account than last time, so nothing is known of its copy yet.
   async function arrive(data) {
+    forget();
     base.set(null);
     kept.set({ token: data.token, email: data.email || '', via: data.via || 'email', saved: 0 });
-    await pull();
-    await push();
+    await both();
     return true;
   }
+  // Read the account's copy, then send what is here if the two differ.
+  async function both() { return (await pull()) ? push() : false; }
+  // The home screen is in front again: another phone may have saved since.
+  function sync() { readAt = 0; tries = 0; return both(); }
   // An answer is used only while the phone is still signed in as it was when it asked.
   const still = token => { const m = me(); return !!(m && m.token === token); };
-  async function pull() {
+  function pull() {
     const m = me();
-    if (!m) return false;
-    const r = await call('/data/' + APP, { token: m.token });
-    if (!still(m.token)) return false;
-    if (!r.ok) { if (r.why === 'signed-out') kept.set(null); return false; }
-    const data = r.data.data;
-    const changed = restore(data);
-    base.set(isObj(data) ? data : {});
-    if (changed) root.dispatchEvent(new Event('account-restored'));
-    return true;
+    if (!m) return Promise.resolve(false);
+    if (pulling) return pulling;
+    clearTimeout(retry); retry = 0;
+    const mine = pulling = call('/data/' + APP, { token: m.token }).then(r => {
+      if (pulling === mine) pulling = null;
+      if (!still(m.token)) return false;
+      if (!r.ok) {
+        if (r.why === 'signed-out') leave();
+        // Not reached: tried again shortly, twice, while the page is still up.
+        else if (tries < RETRY.length && !(root.document && root.document.hidden)) { retry = setTimeout(both, RETRY[tries++]); if (retry && retry.unref) retry.unref(); }
+        return false;
+      }
+      tries = 0;
+      const data = r.data.data;
+      const changed = restore(data);
+      base.set(isObj(data) ? data : {});
+      readAt = Date.now();
+      if (changed) root.dispatchEvent(new Event('account-restored'));
+      return true;
+    });
+    return mine;
+  }
+  // Whether the account's copy, as last read or saved, is already what is here.
+  function upToDate(data) {
+    const was = base.get(), keys = Object.keys(data);
+    return keys.length === Object.keys(was).length && keys.every(k => was[k] === mark(data[k]));
   }
   let pushing = null;
-  async function push() {
+  function push() {
     const m = me();
-    if (!m) return false;
+    if (!m) return Promise.resolve(false);
     if (pushing) return pushing;
+    // Never on top of a copy that hasn't been read: read it first, and send only if that worked.
+    if (!fresh()) return both();
     const data = snapshot();
+    if (upToDate(data)) {
+      if (!m.saved) kept.set({ ...m, saved: Date.now() });
+      return Promise.resolve(true);
+    }
     pushing = call('/data/' + APP, { method: 'PUT', token: m.token, body: { data } }).then(r => {
       pushing = null;
       if (!still(m.token)) return false;
       if (r.ok) { base.set(data); kept.set({ ...me(), saved: Date.now() }); }
-      else if (r.why === 'signed-out') kept.set(null);
+      else if (r.why === 'signed-out') leave();
       return r.ok;
     });
     return pushing;
   }
   function signOut() {
     const m = me();
-    kept.set(null);
+    leave();
     if (m) call('/signout', { method: 'POST', token: m.token });
   }
   async function remove() {
     const m = me();
     if (!m) return { ok: true };
     const r = await call('', { method: 'DELETE', token: m.token });
-    if (r.ok || r.why === 'signed-out') { kept.set(null); return { ok: true }; }
+    if (r.ok || r.why === 'signed-out') { leave(); return { ok: true }; }
     return r;
   }
 
@@ -205,7 +245,7 @@
   const cleanEmail = s => String(s || '').trim().toLowerCase();
   const okEmail = s => s.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 
-  root.Account = { me, signedIn, snapshot, restore, join, startEmail, checkCode, withToken, arrive, pull, push, signOut, remove, cleanEmail, okEmail, CODE_LEN, APP };
+  root.Account = { me, signedIn, snapshot, restore, join, startEmail, checkCode, withToken, arrive, pull, push, both, sync, signOut, remove, cleanEmail, okEmail, CODE_LEN, APP };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---- the pages ----
@@ -437,6 +477,8 @@
   function open() {
     st.view = A.signedIn() ? 'in' : 'out';
     st.bad = '';
+    // Opened afresh: a sign-in left hanging the last time doesn't keep the buttons off.
+    st.busy = false;
     draw();
     if (!sheet.open) sheet.showModal();
     hooks.tellBack();
@@ -472,7 +514,9 @@
       busy(false);
       st.code = '';
       draw();
-      $('acCode').focus();
+      // (They may have stepped back to the email meanwhile: then there is no code box.)
+      const box = $('acCode');
+      if (box) box.focus();
       return say(r.why);
     }
     await A.arrive(r.data);
@@ -549,9 +593,10 @@
   }
   label();
 
-  // Saves by itself: when the app goes to the background, and coming back.
-  document.addEventListener('visibilitychange', () => { if (A.signedIn()) (document.hidden ? A.push() : A.pull()); });
-  if (A.signedIn()) A.pull();
+  // Saves by itself: when the home screen opens, comes back to the front, or is put away.
+  // Each time the account's copy is read first, and this phone's sent only after that worked.
+  document.addEventListener('visibilitychange', () => { if (A.signedIn()) (document.hidden ? A.push() : A.sync()); });
+  if (A.signedIn()) A.both();
 
   window.AccountUI = {
     open, intro, back, label, draw, st,

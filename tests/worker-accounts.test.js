@@ -196,7 +196,9 @@ test('Pencil: its own name on the code email, more room for its copy, its iPhone
   assert.ok(token);
   const big = { 'pencil.v1': 'x'.repeat(600 * 1024) };
   assert.equal((await call('PUT', '/data/pencil', { token, body: { data: big } })).status, 200);
-  assert.equal((await call('PUT', '/data/dailies', { token, body: { data: big } })).status, 413);
+  // Dailies' copy grows with every day played, so it has the same room; the others keep the small limit.
+  assert.equal((await call('PUT', '/data/dailies', { token, body: { data: big } })).status, 200);
+  assert.equal((await call('PUT', '/data/muster', { token, body: { data: big } })).status, 413);
   assert.equal((await call('GET', '/data/pencil', { token })).body.data['pencil.v1'].length, 600 * 1024);
   for (const [origin, ok] of [['app://pencil', true], ['app://dailies', true], ['app://other', false]]) {
     const res = await worker.fetch(new Request('https://dailies.teloone.au/api/account/email', { method: 'OPTIONS', headers: { Origin: origin } }), env);

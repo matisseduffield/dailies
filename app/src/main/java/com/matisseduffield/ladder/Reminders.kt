@@ -21,6 +21,10 @@ import org.json.JSONArray
  * the list; each one is an inexact alarm that shows a notification when it goes off.
  * Opening the app sends the list again, so it stops by itself for someone who has
  * stopped playing.
+ *
+ * Android drops every alarm when the phone restarts, so the list is kept here as sent
+ * and set again after a restart (and after the app is updated), for whoever hasn't
+ * opened the app since: the person the reminder is for.
  */
 object Reminders {
     private const val CHANNEL = "daily"
@@ -29,7 +33,22 @@ object Reminders {
 
     fun allowed(context: Context) = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    private const val PREFS = "reminders"
+    private const val KEY = "items"
+
+    /** The list the page sent: kept, and its alarms set in place of the last one's. */
     fun replace(context: Context, items: JSONArray) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, items.toString()).apply()
+        set(context, items)
+    }
+
+    /** After a restart or an update: the alarms for what is left of the list last sent. */
+    fun restore(context: Context) {
+        val kept = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return
+        runCatching { set(context, JSONArray(kept)) }
+    }
+
+    private fun set(context: Context, items: JSONArray) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         for (i in 0 until MOST) {
             PendingIntent.getBroadcast(context, i, Intent(context, Receiver::class.java), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
@@ -44,6 +63,13 @@ object Reminders {
                 .putExtra("body", item.optString("body"))
             val pending = PendingIntent.getBroadcast(context, i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             alarms.setWindow(AlarmManager.RTC_WAKEUP, at, WINDOW_MS, pending)
+        }
+    }
+
+    /** The phone has restarted, or the app has been updated: the alarms are set again. */
+    class Boot : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) restore(context)
         }
     }
 

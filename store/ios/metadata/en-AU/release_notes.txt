@@ -1,3 +1,1 @@
-A fix for signed-in players:
-- A game you finished today no longer goes back to unplayed on the home screen.
-- Switches in Settings stay the way you set them.
+Bug fixes and improvements.
