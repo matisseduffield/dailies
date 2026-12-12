@@ -45,7 +45,7 @@ never join another account.
 - Each signed-in phone: a hash of its session token, which way it came in, when.
 - Dailies' saved copy: the phone's saved data as the pages keep it (each game's
   progress and stats, the home screen's days, the groups list with each group's
-  member id and secret), up to 256 KB. Not kept: Groups' hidden people, its
+  member id and secret), up to 1 MB (about 2 KB for a day of all ten games). Not kept: Groups' hidden people, its
   agreement, groups the phone was dropped from.
 
 Coming back, a saved key the phone lacks is taken. For a key both have, the phone
@@ -58,6 +58,14 @@ game's progress keeps every day from both, the home screen's days keep the highe
 count, the two groups lists are joined, and anything else stays the phone's.
 (Until 2.21.8 a key both had kept the longer one, which put yesterday's result back
 over today's whenever yesterday's happened to be longer.)
+
+The phone never saves before it has read. A save goes out only when the copy was
+read and joined since sign-in or since the app came to the front, and less than
+five minutes ago; otherwise it reads first. A read that fails (no signal) sends
+nothing and is tried again after 15 seconds, then a minute, then the next time the
+app comes to the front. (Until 2.21.9 a failed read was followed by the save
+anyway, so a new phone with patchy signal could put its empty copy over the
+account's.) A save with nothing new in it is not sent.
 
 ## How long
 

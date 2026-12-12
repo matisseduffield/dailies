@@ -657,7 +657,9 @@ async function housekeeping(db, now) {
 
 const SAVE_MAX = 256 * 1024; // one app's saved copy
 // Pencil's copy is every round ever played, so it gets more room (D1 holds up to 2 MB a value).
-const SAVE_MAX_FOR = { pencil: 1024 * 1024 };
+// Dailies' is every day played in all ten games, about 2 KB for a day of all ten: 256 KB would
+// be full in four months of playing every day, and every save after that refused.
+const SAVE_MAX_FOR = { pencil: 1024 * 1024, dailies: 1024 * 1024 };
 const saveMax = app => SAVE_MAX_FOR[app] || SAVE_MAX;
 const APPS = /^(dailies|muster|tally|pencil)$/;
 // The name a code email goes out under, by the app that asked for it.

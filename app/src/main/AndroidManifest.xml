@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The daily reminder, only once it is turned on in Settings. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A restart drops the reminder's alarms; they are set again when the phone is back on. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -41,6 +43,12 @@
             </intent-filter>
         </activity>
         <receiver android:name=".Reminders$Receiver" android:exported="false" />
+        <receiver android:name=".Reminders$Boot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- The home screen widgets (Widgets.kt). The small one also hears a new
              day (its own alarm) and a change of time or time zone. -->
         <receiver android:name=".SmallWidget" android:exported="false" android:label="@string/app_name">

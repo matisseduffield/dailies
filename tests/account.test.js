@@ -15,8 +15,11 @@ globalThis.localStorage = {
 let server = {};
 let restored = 0;
 globalThis.dispatchEvent = e => { if (e.type === 'account-restored') restored++; return true; };
+// down: the server can't be reached for reading ('GET'), or at all (true). puts: saves that arrived.
+let down = false, puts = 0;
 globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
-  if (method === 'PUT') server = JSON.parse(body).data;
+  if (down === true || down === method) throw new TypeError('Failed to fetch');
+  if (method === 'PUT') { server = JSON.parse(body).data; puts++; }
   return { ok: true, status: 200, json: async () => (method === 'GET' ? { data: server } : { updated: 1 }) };
 };
 require('../web/account.js');
@@ -33,6 +36,8 @@ function fresh(phone = {}, copy = {}) {
   for (const [k, v] of Object.entries(phone)) mem.set(k, json(v));
   server = Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, json(v)]));
   restored = 0;
+  down = false;
+  puts = 0;
 }
 const signIn = () => A.arrive({ token: 't', email: 'a@b.c' });
 
@@ -137,4 +142,72 @@ test('signing out forgets what the copy held, so another account starts clean', 
   A.signOut();
   assert.ok(!mem.has('account.base'));
   assert.ok(!mem.has('account.v1'));
+});
+
+// ---- a save only ever goes on top of a copy that was just read ----
+
+test('signing in with no signal for the read sends nothing: the account’s copy stays', async () => {
+  // A new phone, nothing played on it; the account holds weeks of play.
+  const kept = { 'hub.hunch': lost, 'hunch.state': { days: { 37: { guesses: ['crane'], done: true, won: true } } } };
+  fresh({}, kept);
+  down = 'GET';
+  await signIn();
+  assert.strictEqual(puts, 0);
+  assert.deepStrictEqual(JSON.parse(server['hunch.state']), kept['hunch.state']);
+  // Put away, still unread: still nothing sent.
+  await A.push();
+  assert.strictEqual(puts, 0);
+  // The signal is back: the copy is read and joined first, and only then is anything sent.
+  down = false;
+  await A.sync();
+  assert.deepStrictEqual(get('hunch.state'), kept['hunch.state']);
+  assert.deepStrictEqual(JSON.parse(server['hunch.state']), kept['hunch.state']);
+  A.signOut();
+});
+
+test('a home screen that opened with no signal doesn’t save over what another phone played', async () => {
+  fresh({ 'hub.hunch': lost });
+  await signIn();
+  // Another phone plays today and saves; this one opens offline, then is put away once the signal is back for saving only.
+  server['hub.hunch'] = json(won);
+  server['hunch.state'] = json({ days: { 38: { guesses: ['crane', 'slate', 'pious'], done: true, won: true } } });
+  down = 'GET';
+  await A.sync();
+  puts = 0;
+  await A.push();
+  assert.strictEqual(puts, 0);
+  assert.deepStrictEqual(JSON.parse(server['hub.hunch']), won);
+  down = false;
+  await A.push();
+  assert.deepStrictEqual(get('hub.hunch'), won);
+  assert.ok(get('hunch.state').days[38].won);
+  A.signOut();
+});
+
+test('nothing is sent when the account already holds what is here', async () => {
+  fresh({ 'hub.hunch': won });
+  await signIn();
+  assert.strictEqual(puts, 1);
+  await A.push();
+  await A.sync();
+  assert.strictEqual(puts, 1);
+  assert.ok(A.me().saved > 0);
+  // A game played since is sent, once.
+  mem.set('hub.sorted', json({ date: SAT, text: 'No mistakes', lost: false }));
+  await A.push();
+  await A.push();
+  assert.strictEqual(puts, 2);
+  A.signOut();
+});
+
+test('signed out by the server while reading: nothing is sent and the phone signs out', async () => {
+  fresh({ 'hub.hunch': won });
+  await signIn();
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({ code: 'signed-out' }) });
+  puts = 0;
+  await A.sync();
+  globalThis.fetch = real;
+  assert.strictEqual(puts, 0);
+  assert.strictEqual(A.signedIn(), false);
 });

@@ -963,7 +963,7 @@
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { try { if (localStorage.getItem('hub.haptics') === 'false') return; } catch { return; } toApp({ type: 'haptic', kind }); }
 
   // ---- boot ----
   // Back on a new day: open on today's ladder, not yesterday's practice.

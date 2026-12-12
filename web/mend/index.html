@@ -828,7 +828,7 @@
     /* ios:end */
     try { app.postMessage(JSON.stringify(msg)); } catch {}
   }
-  function haptic(kind = 'tap') { if (localStorage.getItem('hub.haptics') !== 'false') toApp({ type: 'haptic', kind }); }
+  function haptic(kind = 'tap') { try { if (localStorage.getItem('hub.haptics') === 'false') return; } catch { return; } toApp({ type: 'haptic', kind }); }
   // How a game ended, under the thumb: solved, out of tries, or given up (a choice, so only a tick).
   const ended = won => won ? 'ok' : play.gaveUp ? 'tick' : 'no';
 
