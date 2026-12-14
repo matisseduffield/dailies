@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
     private var clockCheck: Job? = null
     private var renderGone = false
     private val updates = AppUpdates(this, ::send)
+    private val oldWebView = OldWebView(this)
+    // The phone's browser engine is too old for the pages: nothing is loaded, a prompt asks for its update.
+    private var engineTooOld = false
     private var page: JavaScriptReplyProxy? = null
     private var pageWantsBack = false
     // A game tapped on the wide widget: the hub opens first, then the game, so Back goes to the hub.
@@ -200,6 +203,8 @@ class MainActivity : ComponentActivity() {
             })
         }
         web.addJavascriptInterface(clock, CLOCK_NAME)
+        engineTooOld = oldWebView.tooOld(web)
+        if (engineTooOld) return
         // A theme or font change, or Android ending the app in the background,
         // rebuilds the screen: carry on with the page that was open. It loads
         // afresh, so it reads the clock, says hello and takes the new colours.
@@ -220,6 +225,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         web.onResume()
         web.resumeTimers()
+        if (engineTooOld) return oldWebView.ask()
         maybeCheckClock()
         updates.onResume()
         // Back from Settings: tell the page whether notifications are allowed now.

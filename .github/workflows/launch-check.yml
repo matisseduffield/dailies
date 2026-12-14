@@ -18,6 +18,12 @@ jobs:
   launch:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 34: a current phone. 28: Android 9 as it left the factory, whose browser engine
+        # (2018) is too old for the pages, so it gets the "Update needed" prompt instead.
+        api-level: [34, 28]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -44,7 +50,7 @@ jobs:
       - name: Open the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -60,5 +66,5 @@ jobs:
             echo "=== CRASH BUFFER ==="; cat crash.txt
             echo "=== LOG ==="; cat log.txt
             echo "=== RUNNING ==="; adb shell pidof com.matisseduffield.ladder || echo "NOT RUNNING"
-            adb exec-out screencap -p > shot.png; echo "SHOT launch.png $(base64 -w0 shot.png)"
+            adb exec-out screencap -p > shot.png; echo "SHOT launch-${{ matrix.api-level }}.png $(base64 -w0 shot.png)"
             if grep -q "FATAL EXCEPTION" crash.txt; then echo "::error::The app crashed on launch"; exit 1; fi

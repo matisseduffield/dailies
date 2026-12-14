@@ -12,6 +12,8 @@
   page = location.pathname;
   /* ios:end */
   if (!to || !window.fetch) return;
+  // A browser too old to draw the pages (before 2023) breaks in ways that can't be fixed here: not sent.
+  if (!window.CSS || !CSS.supports || !CSS.supports('height', '100dvh')) return;
   var NOISE = /Failed to fetch|Load failed|NetworkError|network connection|Internet connection|offline|AbortError|aborted|ResizeObserver loop|^Script error\.?$/i;
   function clean(s, n) {
     return String(s == null ? '' : s).slice(0, n * 4)
