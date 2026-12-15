@@ -50,14 +50,14 @@ test('the daily words never move', () => {
   const answers = L.split(D.answers);
   assert.equal(answers.length, 2066);
   assert.equal(answers[0], 'lager');
-  assert.equal(require('node:crypto').createHash('sha256').update(D.answers).digest('hex').slice(0, 16), 'a0c5a8762cae1cd2');
+  assert.equal(require('node:crypto').createHash('sha256').update(D.answers).digest('hex').slice(0, 16), 'ac5cee20da2cf086');
 });
 
 test('casual run-together spellings can be guessed but are never the word', () => {
   const answers = L.split(D.answers);
   // "sorta" was day 42, played before the others were swapped out: it stays.
   assert.equal(answers[41], 'sorta');
-  for (const w of ['lemme', 'dunno', 'gimme', 'wanna', 'gonna', 'kinda', 'gotta', 'outta']) {
+  for (const w of ['lemme', 'dunno', 'gimme', 'wanna', 'gonna', 'kinda', 'gotta', 'outta', 'weest', 'dyked']) {
     assert.ok(!answers.includes(w), w);
     assert.ok(dict.all.has(w), w);
   }
