@@ -61,7 +61,15 @@ for (let i = pool.length - 1; i > 0; i--) {
 }
 // A word that should never have been an answer is swapped where it stands.
 // Taking it out instead would move every day after it.
-const SWAPS = { fagot: 'fjord' };
+const SWAPS = {
+  fagot: 'fjord',
+  // Casual spellings of two words run together ("sort of"): fine to guess
+  // with, a let-down as the day's word. "sorta" was day 42 and had been
+  // played by then, so it stays where it is.
+  lemme: 'gecko', dunno: 'mocha', gimme: 'sushi', wanna: 'pixel', gonna: 'karma', kinda: 'haiku',
+  // No fun as the day's word either: "most wee", and one letter off a slur.
+  weest: 'salsa', dyked: 'lasso',
+};
 for (const [out, word] of Object.entries(SWAPS)) pool[pool.indexOf(out)] = word;
 const answers = new Set(pool);
 // More to keep out of the guesses. Kept apart from BLOCK, which sets the
