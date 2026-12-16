@@ -79,12 +79,9 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         // Only the app's own bundled pages are ever shown here (any other link opens in
         // Safari), so the fraudulent website check has nothing to look up. While that
         // check is under way WebKit holds back a page's prompt(), which is how a page
-        // reads the clock before it starts: a check that never finished left the page empty.
+        // reads the clock before it starts: until the check finished the page stayed
+        // empty, and in the simulator that could be for good.
         setup.preferences.isFraudulentWebsiteWarningEnabled = false
-        #if DEBUG
-        // For the simulator run: -fraudCheck leaves the check on, as it used to be.
-        if ProcessInfo.processInfo.arguments.contains("-fraudCheck") { setup.preferences.isFraudulentWebsiteWarningEnabled = true }
-        #endif
         let content = setup.userContentController
         content.add(self, name: "shell")
         let bridge = """
@@ -185,6 +182,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
       addEventListener('error', e => say('error: ' + e.message + ' ' + (e.filename || '') + ':' + e.lineno));
       addEventListener('unhandledrejection', e => say('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
       addEventListener('DOMContentLoaded', () => say('loaded ' + location.href));
+      setTimeout(() => say('after 1s'), 1000);
       setTimeout(() => {
         const games = document.getElementById('games');
         say('after 4s: ' + location.href + ', games ' + (games ? games.children.length : -1) + ', text ' + (document.body ? document.body.innerText.length : -1) + ', stored ' + localStorage.length + ', probe ' + localStorage.getItem('probe'));
@@ -211,6 +209,9 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     /// Runs a line of script in the page.
     func run(_ script: String) {
         guard isViewLoaded else { return }
+        #if DEBUG
+        DebugNotes.add("ran \(script.prefix(40))")
+        #endif
         web.evaluateJavaScript(script, completionHandler: nil)
     }
 
