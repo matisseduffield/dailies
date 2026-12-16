@@ -76,6 +76,12 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         let setup = WKWebViewConfiguration()
         setup.setURLSchemeHandler(Pages(config: config), forURLScheme: Shell.scheme)
         setup.dataDetectorTypes = []
+        // Only the app's own bundled pages are ever shown here (any other link opens in
+        // Safari), so the fraudulent website check has nothing to look up. While that
+        // check is under way WebKit holds back a page's prompt(), which is how a page
+        // reads the clock before it starts: until the check finished the page stayed
+        // empty, and in the simulator that could be for good.
+        setup.preferences.isFraudulentWebsiteWarningEnabled = false
         let content = setup.userContentController
         content.add(self, name: "shell")
         let bridge = """
@@ -84,7 +90,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
           window.\(config.bridge) = { postMessage: s => out.postMessage(String(s)), onmessage: null };
         })();
         """
-        pageScripts = [Shell.restore, bridge, Shell.feel] + scripts
+        pageScripts = [bridge, Shell.feel] + scripts
         addScripts(to: content)
 
         web = WKWebView(frame: view.bounds, configuration: setup)
@@ -117,10 +123,14 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
 
     private var pageScripts: [String] = []
 
-    /// Every page's scripts, put in again whole when the text size changes.
+    /// Every page's scripts, put in again whole when the text size or the kept storage changes.
     private func addScripts(to content: WKUserContentController) {
         content.removeAllUserScripts()
-        for source in pageScripts + [Shell.textSize()] where !source.isEmpty {
+        var sources = [Shell.restore()] + pageScripts + [Shell.textSize()]
+        #if DEBUG
+        sources = Shell.watched(sources)
+        #endif
+        for source in sources where !source.isEmpty {
             content.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
     }
@@ -155,6 +165,32 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     })();
     """#
 
+    #if DEBUG
+    /// Debug builds only, for the simulator run (.github/workflows/ios.yml): each page notes
+    /// that it started and what it had drawn a few seconds in (DebugNotes below), and
+    /// -emptyStorage starts every page with its storage emptied, as if iOS had cleared it.
+    private static func watched(_ sources: [String]) -> [String] {
+        let empty = ProcessInfo.processInfo.arguments.contains("-emptyStorage") ? "try { localStorage.clear(); } catch (e) {}" : ""
+        return [tell, empty] + sources
+    }
+
+    private static let tell = #"""
+    (() => {
+      const out = window.webkit.messageHandlers.shell;
+      const say = t => { try { out.postMessage(JSON.stringify({ type: 'log', text: String(t).slice(0, 400) })); } catch (e) {} };
+      say('started ' + location.href);
+      addEventListener('error', e => say('error: ' + e.message + ' ' + (e.filename || '') + ':' + e.lineno));
+      addEventListener('unhandledrejection', e => say('rejection: ' + ((e.reason && e.reason.message) || e.reason)));
+      addEventListener('DOMContentLoaded', () => say('loaded ' + location.href));
+      setTimeout(() => say('after 1s'), 1000);
+      setTimeout(() => {
+        const games = document.getElementById('games');
+        say('after 4s: ' + location.href + ', games ' + (games ? games.children.length : -1) + ', text ' + (document.body ? document.body.innerText.length : -1) + ', stored ' + localStorage.length + ', probe ' + localStorage.getItem('probe'));
+      }, 4000);
+    })();
+    """#
+    #endif
+
     @objc private func active() { onActive() }
     @objc private func resigned() { keepStorage() }
 
@@ -173,10 +209,20 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     /// Runs a line of script in the page.
     func run(_ script: String) {
         guard isViewLoaded else { return }
+        #if DEBUG
+        DebugNotes.add("ran \(script.prefix(40))")
+        #endif
         web.evaluateJavaScript(script, completionHandler: nil)
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        #if DEBUG
+        // A page's note is kept whatever the web view says its address is at that moment.
+        if let text = message.body as? String, text.hasPrefix("{\"type\":\"log\""),
+           let data = text.data(using: .utf8), let msg = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            return DebugNotes.add(msg["text"] as? String ?? "")
+        }
+        #endif
         // Only the app's own pages are ever the main frame: anything else opens in Safari.
         guard message.frameInfo.isMainFrame, web.url?.scheme == Shell.scheme,
               let text = message.body as? String, let data = text.data(using: .utf8),
@@ -258,6 +304,9 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
 
     /// iOS ended the page's process to free memory: start the page again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        #if DEBUG
+        DebugNotes.add("the page's process ended, starting it again")
+        #endif
         if webView.url == nil { webView.load(URLRequest(url: url(config.start))) } else { webView.reload() }
     }
 
@@ -266,9 +315,11 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     // The pages never ask for typed text this way, so prompt() is how one gets
     // an answer from the app without waiting for a message back.
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        #if DEBUG
+        DebugNotes.add("asked \(prompt)")
+        #endif
         guard frame.isMainFrame, webView.url?.scheme == Shell.scheme, prompt.hasPrefix("shell:") else { return completionHandler(nil) }
-        let what = String(prompt.dropFirst(6))
-        completionHandler(what == "storage" ? Shell.kept() : answer(what))
+        completionHandler(answer(String(prompt.dropFirst(6))))
     }
 
     // MARK: Keeping what the pages store
@@ -282,9 +333,15 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         return folder.appendingPathComponent("storage.json")
     }
 
-    // Asked for by a page that finds its storage empty, so it gets the copy as
-    // it is now and not as it was when the app opened.
-    private static let restore = "(() => { try { if (!localStorage.length) { const s = JSON.parse(prompt('shell:storage') || '{}'); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {} })();"
+    // Put back by a page that finds its storage empty. The copy rides in the script
+    // itself, so a page never waits on the app for it before it can start. It is data
+    // only: handed over as one quoted string for JSON.parse, it can only become values.
+    private static func restore() -> String {
+        guard let saved = kept(),
+              let quoted = try? JSONSerialization.data(withJSONObject: saved, options: .fragmentsAllowed),
+              let literal = String(data: quoted, encoding: .utf8) else { return "" }
+        return "(() => { try { if (!localStorage.length) { const s = JSON.parse(\(literal)); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {} })();"
+    }
 
     private static func kept() -> String? {
         guard let saved = try? String(contentsOf: storageFile, encoding: .utf8), saved.hasPrefix("{"), saved.count > 2 else { return nil }
@@ -296,11 +353,13 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
 
     func keepStorage() {
         guard isViewLoaded, web.url?.scheme == Shell.scheme else { return }
-        web.evaluateJavaScript("JSON.stringify(localStorage)") { value, _ in
+        web.evaluateJavaScript("JSON.stringify(localStorage)") { [weak self] value, _ in
             guard let text = value as? String, text.hasPrefix("{"), let data = text.data(using: .utf8) else { return }
             // Empty storage never replaces a copy that has something in it.
             if text.count <= 2, Shell.kept() != nil { return }
             try? data.write(to: Shell.storageFile, options: .atomic)
+            // The next page to start gets this copy, not the one from when the app opened.
+            if let self { self.addScripts(to: self.web.configuration.userContentController) }
         }
     }
 }
@@ -346,6 +405,24 @@ final class Pages: NSObject, WKURLSchemeHandler {
         return nil
     }
 }
+
+#if DEBUG
+/// Debug builds only: what the shell and its pages did, one line each, in Documents/page.log,
+/// where the simulator run (.github/workflows/ios.yml) reads it.
+enum DebugNotes {
+    private static let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("page.log")
+    private static let queue = DispatchQueue(label: "notes")
+
+    static func add(_ text: String) {
+        let line = String(format: "%.3f page: %@\n", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000), text)
+        queue.async {
+            guard let data = line.data(using: .utf8) else { return }
+            if let handle = try? FileHandle(forWritingTo: file) { handle.seekToEndOfFile(); handle.write(data); try? handle.close() }
+            else { try? data.write(to: file) }
+        }
+    }
+}
+#endif
 
 /// Notifications the phone shows by itself at a set time. No server involved.
 enum Notices {
