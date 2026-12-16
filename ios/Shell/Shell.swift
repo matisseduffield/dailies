@@ -62,17 +62,10 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        #if DEBUG
-        DebugNotes.add("finished \(webView.url?.absoluteString ?? ""), app \(Shell.state)")
-        #endif
         guard let next = then else { return }
         then = nil
         web.load(URLRequest(url: url(next)))
     }
-
-    #if DEBUG
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { DebugNotes.add("committed \(webView.url?.absoluteString ?? ""), app \(Shell.state)") }
-    #endif
 
     // MARK: Screen
 
@@ -83,6 +76,15 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         let setup = WKWebViewConfiguration()
         setup.setURLSchemeHandler(Pages(config: config), forURLScheme: Shell.scheme)
         setup.dataDetectorTypes = []
+        // Only the app's own bundled pages are ever shown here (any other link opens in
+        // Safari), so the fraudulent website check has nothing to look up. While that
+        // check is under way WebKit holds back a page's prompt(), which is how a page
+        // reads the clock before it starts: a check that never finished left the page empty.
+        setup.preferences.isFraudulentWebsiteWarningEnabled = false
+        #if DEBUG
+        // For the simulator run: -fraudCheck leaves the check on, as it used to be.
+        if ProcessInfo.processInfo.arguments.contains("-fraudCheck") { setup.preferences.isFraudulentWebsiteWarningEnabled = true }
+        #endif
         let content = setup.userContentController
         content.add(self, name: "shell")
         let bridge = """
@@ -109,17 +111,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         web.isInspectable = true
         #endif
         view.addSubview(web)
-        #if DEBUG
-        let asked = ProcessInfo.processInfo.arguments
-        DebugNotes.add("view loaded, app \(Shell.state)")
-        for second in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(second)) { [weak self] in
-            DebugNotes.add("tick \(second): app \(Shell.state), in window \(self?.web.window != nil), loading \(self?.web.isLoading ?? false)")
-        } }
-        // -lateLoad: the first page waits until the app is in front.
-        if asked.contains("-lateLoad") { held = URLRequest(url: url(first ?? config.start)) } else { web.load(URLRequest(url: url(first ?? config.start))) }
-        #else
         web.load(URLRequest(url: url(first ?? config.start)))
-        #endif
 
         // The phone's text size changed in Settings: pages from now on, and the one up.
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (shell: Shell, _: UITraitCollection) in
@@ -178,25 +170,11 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
 
     #if DEBUG
     /// Debug builds only, for the simulator run (.github/workflows/ios.yml): each page notes
-    /// that it started and what it had drawn a few seconds in (DebugNotes below).
-    /// -emptyStorage starts every page with its storage emptied, as if iOS had cleared it,
-    /// and -oldRestore puts the storage back the way the shell used to, asking with prompt().
+    /// that it started and what it had drawn a few seconds in (DebugNotes below), and
+    /// -emptyStorage starts every page with its storage emptied, as if iOS had cleared it.
     private static func watched(_ sources: [String]) -> [String] {
-        let asked = ProcessInfo.processInfo.arguments
-        var all = sources
-        if asked.contains("-oldRestore") { all[0] = oldRestore }
-        if asked.contains("-emptyStorage") { all.insert("try { localStorage.clear(); } catch (e) {}", at: 0) }
-        // Which of the scripts a page gets through.
-        return [tell] + all.enumerated().map { $1.isEmpty ? "" : $1 + ";(() => { try { window.webkit.messageHandlers.shell.postMessage(JSON.stringify({ type: 'log', text: 'script \($0) done' })); } catch (e) {} })();" }
-    }
-
-    private var held: URLRequest?
-    static var state: String {
-        switch UIApplication.shared.applicationState {
-        case .active: return "active"
-        case .inactive: return "inactive"
-        default: return "background"
-        }
+        let empty = ProcessInfo.processInfo.arguments.contains("-emptyStorage") ? "try { localStorage.clear(); } catch (e) {}" : ""
+        return [tell, empty] + sources
     }
 
     private static let tell = #"""
@@ -209,40 +187,14 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
       addEventListener('DOMContentLoaded', () => say('loaded ' + location.href));
       setTimeout(() => {
         const games = document.getElementById('games');
-        say('after 4s: ' + location.href + ', games ' + (games ? games.children.length : -1) + ', text ' + (document.body ? document.body.innerText.length : -1) + ', stored ' + localStorage.length);
+        say('after 4s: ' + location.href + ', games ' + (games ? games.children.length : -1) + ', text ' + (document.body ? document.body.innerText.length : -1) + ', stored ' + localStorage.length + ', probe ' + localStorage.getItem('probe'));
       }, 4000);
-    })();
-    """#
-
-    private static let oldRestore = #"""
-    (() => {
-      const say = t => { try { window.webkit.messageHandlers.shell.postMessage(JSON.stringify({ type: 'log', text: t })); } catch (e) {} };
-      try {
-        const n = localStorage.length;
-        say('old restore: storage holds ' + n);
-        if (!n) {
-          const text = prompt('shell:storage');
-          say('old restore: answered ' + (text === null ? 'nothing' : String(text).length + ' characters'));
-          const s = JSON.parse(text || '{}'); for (const k in s) localStorage.setItem(k, s[k]);
-        }
-      } catch (e) { say('old restore: ' + e); }
     })();
     """#
     #endif
 
-    @objc private func active() {
-        #if DEBUG
-        DebugNotes.add("app in front")
-        if let first = held { held = nil; DebugNotes.add("late load"); web.load(first) }
-        #endif
-        onActive()
-    }
-    @objc private func resigned() {
-        #if DEBUG
-        DebugNotes.add("app left the front")
-        #endif
-        keepStorage()
-    }
+    @objc private func active() { onActive() }
+    @objc private func resigned() { keepStorage() }
 
     // MARK: Messages
 
@@ -363,8 +315,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     // an answer from the app without waiting for a message back.
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         #if DEBUG
-        DebugNotes.add("asked \(prompt), main frame \(frame.isMainFrame), address \(webView.url?.absoluteString ?? "none"), app \(Shell.state)")
-        if prompt == "shell:storage" { return completionHandler(Shell.kept()) }
+        DebugNotes.add("asked \(prompt)")
         #endif
         guard frame.isMainFrame, webView.url?.scheme == Shell.scheme, prompt.hasPrefix("shell:") else { return completionHandler(nil) }
         completionHandler(answer(String(prompt.dropFirst(6))))

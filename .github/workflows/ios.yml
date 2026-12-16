@@ -58,45 +58,50 @@ jobs:
           sleep 8
           xcrun simctl io "$ID" screenshot shots/light.png
           DATA=$(xcrun simctl get_app_container "$ID" "$BUNDLE" data)
-          # Closed and opened again, as a person would, in the ways a start can differ.
-          # A debug build notes what each page did (DebugNotes in ios/Shell/Shell.swift).
+          # Closed and opened again, as a person would. A debug build notes what each
+          # page did (DebugNotes in ios/Shell/Shell.swift).
           again() { xcrun simctl terminate "$ID" "$BUNDLE" || true; sleep 1; xcrun simctl launch "$ID" "$BUNDLE" "$@"; sleep 8; }
-          # What iOS does when the phone runs short of space: the pages' storage is gone.
-          cleared() { xcrun simctl terminate "$ID" "$BUNDLE" || true; sleep 2; find "$DATA/Library" -iname "*localstorage*" -print0 | xargs -0 -t rm -rf || true; }
-          xcrun simctl list runtimes | tail -5; xcodebuild -version
           again
           xcrun simctl io "$ID" screenshot shots/again.png
-          again; again; again
-          # Held until the app is in front before its first page loads.
-          again -lateLoad
-          xcrun simctl io "$ID" screenshot shots/late.png
-          again -lateLoad; again -lateLoad; again -lateLoad
+          again; again
+          # With the fraudulent website check left on, as it used to be: not counted below.
+          again -fraudCheck
+          xcrun simctl io "$ID" screenshot shots/fraud.png
+          again -fraudCheck; again -fraudCheck
+          # The storage found empty with a kept copy in the app's files, which is put back.
+          xcrun simctl terminate "$ID" "$BUNDLE" || true
+          mkdir -p "$DATA/Library/Application Support"
+          echo '{"probe":"1"}' > "$DATA/Library/Application Support/storage.json"
+          again -emptyStorage
+          xcrun simctl io "$ID" screenshot shots/empty.png
+          # What iOS does when the phone runs short of space: the storage's files are gone.
+          xcrun simctl terminate "$ID" "$BUNDLE" || true; sleep 2
+          find "$DATA/Library" -iname "*localstorage*" -print0 | xargs -0 -t rm -rf || true
           again
-          sleep 12
-          xcrun simctl io "$ID" screenshot shots/long.png
+          xcrun simctl io "$ID" screenshot shots/cleared.png
           if [ -f shots.sh ]; then ID="$ID" bash shots.sh; fi
           xcrun simctl ui "$ID" appearance dark
           sleep 3
           xcrun simctl io "$ID" screenshot shots/dark.png
           xcrun simctl spawn "$ID" log show --last 3m --predicate "process == \"$APP\"" --style compact | tail -80 > shots/log.txt || true
           cp "$DATA/Documents/page.log" shots/page.txt || true
-          xcrun simctl spawn "$ID" log show --last 6m --predicate "process == \"$APP\" OR process BEGINSWITH \"com.apple.WebKit\"" --style compact | grep -iE "dialog|prompt|javascript|sync|unresponsive|deadlock|suspend|assertion|visib|activity state" | tail -120 > shots/webkit.txt || true
-          # Every time the app was opened its home screen must have drawn its games. (The
-          # start that draws the widget's pictures isn't counted, nor the old way.)
+          # Every time the app was opened its home screen must have drawn its games, and
+          # the two starts that found the storage empty must have put the kept copy back.
+          # (The start that draws the widget's pictures isn't counted.)
           awk '
-            function close_one() { if (n) { print (ok ? "drawn " : "EMPTY ") "start " n ": " (args == "" ? "(plain)" : args); if (!ok && args !~ /-oldRestore|-widgetShots/) bad++ } }
-            /page: launched/ { close_one(); n++; args = $0; sub(/.*page: launched ?/, "", args); ok = 0 }
+            function close_one() { if (n) { print (ok ? "drawn " : "EMPTY ") "start " n ": " (args == "" ? "(plain)" : args) (back ? ", kept copy put back" : ""); if (!ok && args !~ /-fraudCheck|-widgetShots/) bad++ } }
+            /page: launched/ { close_one(); n++; args = $0; sub(/.*page: launched ?/, "", args); ok = 0; back = 0 }
             /page: after 4s: .*games [1-9]/ { ok = 1 }
-            END { close_one(); if (bad) { print bad " start(s) of the app left the page empty."; exit 1 } }
+            /page: after 4s: .*probe 1/ { back = 1; backs++ }
+            END { close_one(); if (bad) { print bad " start(s) of the app left the page empty."; exit 1 } if (backs < 2) { print "The kept copy of the storage was not put back."; exit 1 } }
           ' shots/page.txt
       # The notes and the pictures also in the log, for a reader that can't download artifacts.
       - name: Print the notes and pictures
         if: always()
         run: |
           cd ios/shots 2>/dev/null || exit 0
-          [ -f page.txt ] && cut -c1-300 page.txt | tail -400
-          [ -f webkit.txt ] && cut -c1-400 webkit.txt
-          for f in light again late long; do [ -f "$f.png" ] && sips -s format jpeg -s formatOptions 60 -Z 900 "$f.png" --out "screen-$f.jpg" >/dev/null; done
+          [ -f page.txt ] && cut -c1-300 page.txt | tail -200
+          for f in light again fraud empty cleared; do [ -f "$f.png" ] && sips -s format jpeg -s formatOptions 60 -Z 900 "$f.png" --out "screen-$f.jpg" >/dev/null; done
           for f in widget-*.png screen-*.jpg; do [ -f "$f" ] && echo "SHOT $f $(base64 -i "$f" | tr -d '\n')"; done; true
       - uses: actions/upload-artifact@v4
         if: always()
