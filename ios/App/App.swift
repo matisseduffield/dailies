@@ -18,6 +18,7 @@ enum App {
         Clock.check { Shell.current?.run(Page.retake) }
         StoreUpdate.watch()
         #if DEBUG
+        DebugNotes.add("launched \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
         WidgetShots.runIfAsked()
         #endif
     }
