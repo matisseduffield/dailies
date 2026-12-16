@@ -62,10 +62,17 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        #if DEBUG
+        DebugNotes.add("finished \(webView.url?.absoluteString ?? ""), app \(Shell.state)")
+        #endif
         guard let next = then else { return }
         then = nil
         web.load(URLRequest(url: url(next)))
     }
+
+    #if DEBUG
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { DebugNotes.add("committed \(webView.url?.absoluteString ?? ""), app \(Shell.state)") }
+    #endif
 
     // MARK: Screen
 
@@ -102,7 +109,17 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         web.isInspectable = true
         #endif
         view.addSubview(web)
+        #if DEBUG
+        let asked = ProcessInfo.processInfo.arguments
+        DebugNotes.add("view loaded, app \(Shell.state)")
+        for second in 1...10 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(second)) { [weak self] in
+            DebugNotes.add("tick \(second): app \(Shell.state), in window \(self?.web.window != nil), loading \(self?.web.isLoading ?? false)")
+        } }
+        // -lateLoad: the first page waits until the app is in front.
+        if asked.contains("-lateLoad") { held = URLRequest(url: url(first ?? config.start)) } else { web.load(URLRequest(url: url(first ?? config.start))) }
+        #else
         web.load(URLRequest(url: url(first ?? config.start)))
+        #endif
 
         // The phone's text size changed in Settings: pages from now on, and the one up.
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (shell: Shell, _: UITraitCollection) in
@@ -169,7 +186,17 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
         var all = sources
         if asked.contains("-oldRestore") { all[0] = oldRestore }
         if asked.contains("-emptyStorage") { all.insert("try { localStorage.clear(); } catch (e) {}", at: 0) }
-        return [tell] + all
+        // Which of the scripts a page gets through.
+        return [tell] + all.enumerated().map { $1.isEmpty ? "" : $1 + ";(() => { try { window.webkit.messageHandlers.shell.postMessage(JSON.stringify({ type: 'log', text: 'script \($0) done' })); } catch (e) {} })();" }
+    }
+
+    private var held: URLRequest?
+    static var state: String {
+        switch UIApplication.shared.applicationState {
+        case .active: return "active"
+        case .inactive: return "inactive"
+        default: return "background"
+        }
     }
 
     private static let tell = #"""
@@ -203,8 +230,19 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     """#
     #endif
 
-    @objc private func active() { onActive() }
-    @objc private func resigned() { keepStorage() }
+    @objc private func active() {
+        #if DEBUG
+        DebugNotes.add("app in front")
+        if let first = held { held = nil; DebugNotes.add("late load"); web.load(first) }
+        #endif
+        onActive()
+    }
+    @objc private func resigned() {
+        #if DEBUG
+        DebugNotes.add("app left the front")
+        #endif
+        keepStorage()
+    }
 
     // MARK: Messages
 
@@ -325,7 +363,7 @@ final class Shell: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScrip
     // an answer from the app without waiting for a message back.
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         #if DEBUG
-        DebugNotes.add("asked \(prompt), main frame \(frame.isMainFrame), address \(webView.url?.absoluteString ?? "none")")
+        DebugNotes.add("asked \(prompt), main frame \(frame.isMainFrame), address \(webView.url?.absoluteString ?? "none"), app \(Shell.state)")
         if prompt == "shell:storage" { return completionHandler(Shell.kept()) }
         #endif
         guard frame.isMainFrame, webView.url?.scheme == Shell.scheme, prompt.hasPrefix("shell:") else { return completionHandler(nil) }

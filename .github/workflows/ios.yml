@@ -63,34 +63,24 @@ jobs:
           again() { xcrun simctl terminate "$ID" "$BUNDLE" || true; sleep 1; xcrun simctl launch "$ID" "$BUNDLE" "$@"; sleep 8; }
           # What iOS does when the phone runs short of space: the pages' storage is gone.
           cleared() { xcrun simctl terminate "$ID" "$BUNDLE" || true; sleep 2; find "$DATA/Library" -iname "*localstorage*" -print0 | xargs -0 -t rm -rf || true; }
+          xcrun simctl list runtimes | tail -5; xcodebuild -version
           again
           xcrun simctl io "$ID" screenshot shots/again.png
-          # The way the storage used to be put back, asked for with prompt(): with the
-          # storage as it is, emptied with no kept copy, and emptied with one.
-          again -oldRestore
-          again -oldRestore -emptyStorage
-          xcrun simctl io "$ID" screenshot shots/old-empty.png
-          xcrun simctl terminate "$ID" "$BUNDLE" || true
-          mkdir -p "$DATA/Library/Application Support"
-          echo '{"probe":"1"}' > "$DATA/Library/Application Support/storage.json"
-          again -oldRestore -emptyStorage
-          cleared
-          again -oldRestore
-          xcrun simctl io "$ID" screenshot shots/old-cleared.png
-          # The way it is put back now, in the same three cases.
-          again -emptyStorage
-          xcrun simctl io "$ID" screenshot shots/empty.png
-          cleared
+          again; again; again
+          # Held until the app is in front before its first page loads.
+          again -lateLoad
+          xcrun simctl io "$ID" screenshot shots/late.png
+          again -lateLoad; again -lateLoad; again -lateLoad
           again
-          xcrun simctl io "$ID" screenshot shots/cleared.png
-          rm -f "$DATA/Library/Application Support/storage.json"
-          again -emptyStorage
+          sleep 12
+          xcrun simctl io "$ID" screenshot shots/long.png
           if [ -f shots.sh ]; then ID="$ID" bash shots.sh; fi
           xcrun simctl ui "$ID" appearance dark
           sleep 3
           xcrun simctl io "$ID" screenshot shots/dark.png
           xcrun simctl spawn "$ID" log show --last 3m --predicate "process == \"$APP\"" --style compact | tail -80 > shots/log.txt || true
           cp "$DATA/Documents/page.log" shots/page.txt || true
+          xcrun simctl spawn "$ID" log show --last 6m --predicate "process == \"$APP\" OR process BEGINSWITH \"com.apple.WebKit\"" --style compact | grep -iE "dialog|prompt|javascript|sync|unresponsive|deadlock|suspend|assertion|visib|activity state" | tail -120 > shots/webkit.txt || true
           # Every time the app was opened its home screen must have drawn its games. (The
           # start that draws the widget's pictures isn't counted, nor the old way.)
           awk '
@@ -104,8 +94,9 @@ jobs:
         if: always()
         run: |
           cd ios/shots 2>/dev/null || exit 0
-          [ -f page.txt ] && cut -c1-300 page.txt | tail -200
-          for f in light again old-empty old-cleared empty cleared; do [ -f "$f.png" ] && sips -s format jpeg -s formatOptions 60 -Z 900 "$f.png" --out "screen-$f.jpg" >/dev/null; done
+          [ -f page.txt ] && cut -c1-300 page.txt | tail -400
+          [ -f webkit.txt ] && cut -c1-400 webkit.txt
+          for f in light again late long; do [ -f "$f.png" ] && sips -s format jpeg -s formatOptions 60 -Z 900 "$f.png" --out "screen-$f.jpg" >/dev/null; done
           for f in widget-*.png screen-*.jpg; do [ -f "$f" ] && echo "SHOT $f $(base64 -i "$f" | tr -d '\n')"; done; true
       - uses: actions/upload-artifact@v4
         if: always()
