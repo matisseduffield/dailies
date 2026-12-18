@@ -82,4 +82,55 @@
     new MutationObserver(fit).observe(meta, { childList: true, subtree: true });
     new ResizeObserver(fit).observe(meta.parentElement);
   }
+
+  // ---- Movement ----
+  // Only as something opens or is tapped. Reduce Motion turns it all off.
+  const doc = root.document;
+  const moving = () => !root.matchMedia('(prefers-reduced-motion: reduce)').matches && !!doc.body.animate;
+  if (doc && doc.body) {
+    // Opened from the home screen: the game slides in from the right (and Back slides home in from the left).
+    let went = false;
+    try { went = Date.now() - (+root.localStorage.getItem('hub.went') || 0) < 5000; } catch {}
+    const app = doc.querySelector('.app');
+    if (went && app && moving()) app.animate([{ opacity: .4, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    // Stats as they open: the numbers count up and the bars grow one after another.
+    new MutationObserver(list => {
+      for (const { target: d } of list) {
+        if (!d.open || !d.querySelector('.numbers, .dist')) continue;
+        d.querySelectorAll('.dist .bar').forEach((b, i) => b.style.setProperty('--i', i));
+        if (moving()) d.querySelectorAll('.num b').forEach(countUp);
+      }
+    }).observe(doc.body, { attributes: true, attributeFilter: ['open'], subtree: true });
+    // Today | Practice: the lit side slides across to the one tapped.
+    doc.addEventListener('click', e => {
+      const t = e.target.closest && e.target.closest('.tabs .tab'), bar = t && t.parentNode, was = bar && bar.querySelector('[aria-selected="true"]');
+      if (!was || was === t || !moving()) return;
+      const from = was.getBoundingClientRect();
+      root.requestAnimationFrame(() => {
+        const on = bar.querySelector('[aria-selected="true"]');
+        if (!on || on === was) return;
+        const to = on.getBoundingClientRect(), at = bar.getBoundingClientRect(), cs = root.getComputedStyle(on), pill = doc.createElement('i');
+        pill.className = 'tab-pill';
+        pill.style.cssText = `left: ${to.left - at.left}px; top: ${to.top - at.top}px; width: ${to.width}px; height: ${to.height}px; background: ${cs.backgroundImage === 'none' ? cs.backgroundColor : cs.backgroundImage}; box-shadow: ${cs.boxShadow}`;
+        bar.append(pill); bar.classList.add('sliding');
+        pill.animate([{ transform: `translateX(${from.left - to.left}px)`, width: from.width + 'px' }, { transform: 'none', width: to.width + 'px' }], { duration: 260, easing: 'cubic-bezier(.3,.8,.2,1)' })
+          .finished.catch(() => {}).then(() => { pill.remove(); if (!bar.querySelector('.tab-pill')) bar.classList.remove('sliding'); });
+      });
+    }, true);
+  }
+  // 12, 83%: from nothing up to itself.
+  function countUp(e) {
+    const end = e.textContent, m = /^(\d{1,4})(%?)$/.exec(end), to = m ? +m[1] : 0;
+    if (to < 2 || e.children.length) return;
+    let start = 0;
+    const step = now => {
+      if (!e.isConnected) return;
+      if (!start) start = now + 100;
+      const k = Math.max(0, Math.min(1, (now - start) / 600));
+      e.textContent = k < 1 ? Math.round(to * (1 - Math.pow(1 - k, 3))) + m[2] : end;
+      if (k < 1) root.requestAnimationFrame(step);
+    };
+    e.textContent = '0' + m[2];
+    root.requestAnimationFrame(step);
+  }
 })(this);
