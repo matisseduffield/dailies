@@ -1,2 +1,4 @@
+Groups one tap from home.
+Invite friends with a QR code.
 Smoother, livelier screens.
 Bug fixes and improvements.
