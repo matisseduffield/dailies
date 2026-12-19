@@ -160,6 +160,10 @@ a.brand:active > svg:first-child, .top .icon-btn:active, .sheet-head .icon-btn:a
 @media (hover: hover) { .tab:hover { color: var(--ink); } }
 .tab::before { content: ""; position: absolute; inset: -8px 0; }
 .tab[aria-selected="true"] { background: linear-gradient(var(--key-hi), var(--key)); box-shadow: var(--rim); color: var(--ink); }
+/* The lit side slides across to the one tapped (next.js, and the home page's own script) */
+.tabs { position: relative; isolation: isolate; }
+.tab-pill { position: absolute; z-index: -1; border-radius: 99px; pointer-events: none; }
+.tabs.sliding .tab[aria-selected="true"] { background: none; box-shadow: none; }
 .tab .dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
 .meta { font-size: .84rem; color: var(--muted); white-space: nowrap; }
 .meta .link { font-size: .84rem; }
@@ -266,6 +270,9 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .bar-row > span { color: var(--muted); }
 .bar { height: 24px; min-width: 26px; padding: 0 8px; border-radius: 12px; background: var(--bar); color: #FFFFFF; display: flex; align-items: center; justify-content: flex-end; font-size: .8rem; font-weight: 600; }
 .bar.today { background: var(--accent); color: var(--on-ink); }
+/* Stats just opened: the bars grow from the left, one after another */
+@keyframes bar-in { from { clip-path: inset(0 100% 0 0 round 12px); } to { clip-path: inset(0 0 0 0 round 12px); } }
+dialog.sheet[open] .bar { animation: bar-in .6s cubic-bezier(.3, .7, .2, 1) both; animation-delay: calc(.12s + var(--i, 0) * 45ms); }
 
 /* The hard mode switch in How to play */
 .mode-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; min-height: 60px; padding: 10px 16px; background: var(--bg); border: 0; border-radius: 18px; text-align: left; }
@@ -279,6 +286,6 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .mode-row:disabled .switch { opacity: .5; }
 
 @media (prefers-reduced-motion: reduce) {
-  .result, dialog.sheet[open] { animation: none; }
+  .result, dialog.sheet[open], dialog.sheet[open] .bar { animation: none; }
   .switch, .switch::after, .toast { transition: none; }
 }

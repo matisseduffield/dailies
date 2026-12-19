@@ -357,15 +357,16 @@ test('a game is sent once, and only from the day the phone joined', () => {
 });
 
 // ---- Home is the games ----
-test('Home draws nothing about groups and fetches nothing: it only sends this phone\'s results', () => {
+test('Home draws nothing about groups but the friends button, and fetches nothing: it only sends this phone\'s results', () => {
   const page = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   const main = page.slice(page.indexOf('<main>'), page.indexOf('</main>'));
   assert.doesNotMatch(main, /group|strip/i);
   const render = page.slice(page.indexOf('  function render() {'), page.indexOf('  // The record beside the day'));
   assert.match(render, /sendResults\(\);/);
   assert.doesNotMatch(render, /G\.read|drawGroup|Groups/);
-  // The menu's Groups row is the way in, above About
-  assert.ok(page.indexOf('id="groupsRow"') > 0 && page.indexOf('id="groupsRow"') < page.indexOf('id="version"'));
+  // The way in is the friends button at the top, beside the menu, outside the games
+  assert.ok(page.indexOf('id="groupsBtn"') > 0 && page.indexOf('id="groupsBtn"') < page.indexOf('id="menuBtn"') && page.indexOf('id="groupsBtn"') < page.indexOf('<main>'));
+  assert.doesNotMatch(page, /id="groupsRow"/);
   assert.doesNotMatch(page, /#menuBtn[^{]*group/i);
   // Sent too when the app comes back to the front (and on iPhone, when the clock is retaken)
   assert.match(page, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(!document\.hidden\) render\(\); \}\);/);
@@ -420,4 +421,21 @@ test('the API: start, join by code, results checked and first-stands, no secrets
   // Codes that miss are counted, and cut off.
   for (let i = 0; i < 10; i++) await ask('GET', '/codes/ZZZZ');
   assert.equal((await ask('GET', '/codes/ZZZZ')).status, 429);
+});
+
+// ---- the invite's QR code ----
+test('qr: an invite link becomes a 29-square code with its three finders, the same every time', () => {
+  const m = G.qr(G.inviteLink('DMWN'));
+  assert.equal(m.length, 29);
+  assert.ok(m.every(r => r.length === 29));
+  for (const [x0, y0] of [[0, 0], [22, 0], [0, 22]]) {
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
+      assert.equal(m[y0 + y][x0 + x], Math.max(Math.abs(x - 3), Math.abs(y - 3)) !== 2, `finder at ${x0},${y0}`);
+    }
+  }
+  // Checked once with a QR reader (jsQR) to read back as the link; held to that here.
+  const bits = m.map(r => r.map(b => (b ? 1 : 0)).join('')).join('\n');
+  assert.equal(require('node:crypto').createHash('sha256').update(bits).digest('hex').slice(0, 16), 'ea2630088ac1e258');
+  assert.equal(G.qr('a').length, 21);
+  assert.throws(() => G.qr('x'.repeat(200)));
 });
