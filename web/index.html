@@ -758,7 +758,7 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
 <script src="clock.js?v=6"></script>
 <script src="today.js?v=5"></script>
 <script src="groups.js?v=3"></script>
-<script src="account.js?v=8"></script>
+<script src="account.js?v=9"></script>
 <!-- ios:cut -->
 <script src="pwa.js"></script>
 <!-- ios:end -->
@@ -1638,12 +1638,15 @@ dialog.sheet.aboutpg[open] { display: flex; flex-direction: column; animation: p
     invite.showModal();
     tellBack();
     const r = await G.code(g);
+    // Shut meanwhile, and perhaps another group's open: this code isn't for it.
+    if (!invite.open || shown !== g.id) return;
     if (r.ok) drawInvite(r.code); else if (!kept) drawInvite('', true);
   }
   $('inviteNew').addEventListener('click', async () => {
     $('inviteNew').disabled = true;
-    const r = await G.code(G.find(shown), true);
+    const id = shown, r = await G.code(G.find(id), true);
     $('inviteNew').disabled = false;
+    if (!invite.open || shown !== id) return;
     haptic(r.ok ? 'tick' : 'no');
     if (r.ok) drawInvite(r.code); else $('inviteLink').textContent = "Can't get a code without a connection.";
   });

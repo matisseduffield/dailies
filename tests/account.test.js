@@ -200,6 +200,17 @@ test('nothing is sent when the account already holds what is here', async () => 
   A.signOut();
 });
 
+test('the note of a game just opened from the home screen is neither saved nor brought back', async () => {
+  fresh({ 'hub.hunch': won }, { 'hub.went': 5 });
+  await signIn();
+  assert.strictEqual(mem.has('hub.went'), false);
+  const n = puts;
+  mem.set('hub.went', '123');
+  await A.push();
+  assert.strictEqual(puts, n);
+  assert.strictEqual('hub.went' in A.snapshot(), false);
+});
+
 test('signed out by the server while reading: nothing is sent and the phone signs out', async () => {
   fresh({ 'hub.hunch': won });
   await signIn();

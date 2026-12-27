@@ -32,9 +32,10 @@
 
   // What is saved: every key the games and the home screen keep, but never the
   // account's own token, nor what Groups keeps to this phone alone (the people it
-  // hid, its agreement, a group it was dropped from). The groups list is kept, with
+  // hid, its agreement, a group it was dropped from), nor the home screen's note of a
+  // game just opened from it (hub.went). The groups list is kept, with
   // each group's member secret, so the groups come back as the same person.
-  const SKIP = /^(account\.|groups\.(hidden|agreed|lost|try)$)/;
+  const SKIP = /^(account\.|groups\.(hidden|agreed|lost|try)$|hub\.went$)/;
   function snapshot() {
     const data = {};
     try {
